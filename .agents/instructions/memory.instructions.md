@@ -11,7 +11,8 @@
 
 > This section accumulates cross-session knowledge that must survive compaction.
 > Do NOT delete entries here.
-> **Compacted 2026-10-23:** checkpoints from 2026-06-03 → 2026-10-22 (6 sessions) removed after promotion; their durable findings now live below. Retained: the two most recent 2026-10-23 checkpoints.
+> **Compacted 2026-10-23:** checkpoints from 2026-06-03 → 2026-10-22 (6 sessions) removed after promotion; their durable findings now live below.
+> **Compacted 2026-12-08:** checkpoints from 2026-10-23 (`about-page-version-drift`, 2 sessions — already implemented) removed per owner request after promoting updated baselines & Web PWA architecture patterns below. Active checkpoint tracks the Flutter Web Offline-First PWA initiative.
 
 ### Architecture & Patterns
 
@@ -32,6 +33,8 @@
 - **Recurring drift mode — "the table was updated, the prose qualifying it was not":** observed **five** times (seam count vs. table, assumption verification text vs. criterion, constraint precision vs. acceptance criterion, lead sentence counting rows beneath it, and change-set arithmetic "2 created, 3 modified" vs. a 3+2 reality). The remedy is a **re-audit pass that diffs prose against tables**, not a checklist review. [Source: Session 2026-10-23]
 - **Adding a glossary term shifts every subsequent line citation:** inserting a term into `CONTEXT.md` moves every entry below it, silently invalidating the `CONTEXT.md:NN` anchors of every dependent document. After any glossary amendment, **re-resolve every anchor against the live file**. [Source: Session 2026-10-23]
 - **Agent/Skill separation of powers (SDLC toolkit):** agent files are *personas*, skill files are *procedures*; `.opencode/` was the original master, mirrored into `.agents/` (Antigravity) and `.github/` (Copilot). Phases are session-locked: an Auditor records findings and hands remediation to the authoring phase — it never edits the artifact it audits. [Source: Session 2026-06-03]
+- **Flutter Web Clean Architecture seam topology (`lib/bootstrap/` + `lib/core/platform/`):** Composition-root bootstrap (`lib/bootstrap/`) isolates `Platform.*`, SQLite factory (`sqflite_common_ffi` vs `sqflite_common_ffi_web`), orientation lock, and Firebase/Crashlytics (imported ONLY by `lib/main.dart`), keeping `lib/core/` strictly Flutter + `package:web` only (`docs/ARCHITECTURE.md:215`). Reading slideshow bytes via `SlideshowFileStorageService.readImageBytes` + `StoredSlideshowImage` (`Image.memory`) keeps `lib/presentation/` at `0` `dart:io` and `0` conditional imports. [Source: Session 2026-12-08]
+- **GitHub Pages static PWA constraints (no COOP/COEP):** Target standard CanvasKit JS (`flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"`), IndexedDB-backed `sqflite_common_ffi_web`, relative `./` manifest/SW, `.nojekyll`, and silent background SW updates (zero forced `window.location.reload()` on live mosque displays). [Source: Session 2026-12-08]
 
 ### Dead-Ends (Do NOT Repeat)
 
@@ -44,13 +47,14 @@
 | 5 | Verifying that a release/AOT build carries the manifest version by running `flutter build apk --debug` | `--debug` produces a **JIT** artifact (kernel snapshot), **not** an AOT build — the release path that actually ships was never observed. | Separate the claim: prove the injection is build-mode-agnostic by source inspection of `flutter_command.dart`; prove the artifact's value by byte-searching the **release** `libapp.so`. Never let a debug result stand in for an AOT one. |
 | 6 | Guarding a version invariant by asserting one hard-coded filename imports the seam | True by construction and never examines a new surface — a tautology, not a guard. The exact regression it exists to catch (a second version-displaying surface using a literal) would pass silently. | Marker-based scan: strip comments, match the rendered markers (`RegExp(r'Versi ')` / `RegExp(r'Build ')`), require the seam import; plus an absence scan for `version`/`buildNumber` display members. Add the known consumer as a second layer only — a closed allowlist is brittle. |
 | 7 | Binding a whole-package `dart analyze` and a `--set-exit-if-changed` formatter run as boolean gates | Both are red at baseline (1 pre-existing warning; 15 unformatted files, exit 1). A permanently red gate invites the three forbidden escapes: widen scope, lower a floor, add a suppression. | Measure first, then bind: `dart analyze lib test` (0 warnings / 4 infos) and count `Changed` lines of `dart format --output=none --set-exit-if-changed lib test` against the measured baseline. |
+| 8 | Placing `PlatformBootstrap` in `lib/core/platform/` or wrapping `ScreenUtilInit`/`MaterialApp` in a single `WebViewportGuard` that renders banner text | Violates `docs/ARCHITECTURE.md:215` (`lib/core/` must have 0 `data`/`domain`/`presentation` imports) and crashes outside `MaterialApp` due to missing `Directionality`/`MediaQuery`/`Theme`. | Place `PlatformBootstrap` in Composition Root tier `lib/bootstrap/` (imported only by `main.dart`) and split viewport framing into outer `WebViewportFrame` (`MediaQueryData.fromView`, zero text) + inner `WebPortraitGuidanceOverlay` (inside `MaterialApp.builder`). |
 
 ### Key Metrics & Baselines
 
-- **Passing tests:** `535 / 535` across 59 test files — `flutter test --reporter=expanded`, ≈ 26 s. [Measured 2026-10-22]
+- **Passing tests:** `562 / 562` across 61 test files — `flutter test --reporter=expanded` (`about-page-version-drift` completed). [Measured 2026-10-23, `docs/ARCHITECTURE.md:277`]
 - **Analyzer findings:** whole-package `dart analyze` = 0 errors / **1 warning** / 4 infos (exit 2; the warning is `tools/replace_opacity.dart`). Scoped `dart analyze lib test` = **0 errors / 0 warnings / 4 infos** (exit 0). Floors: warnings `≤ 1`, infos `≤ 4`. [Measured 2026-10-23]
-- **Unformatted Dart files:** `15` (`lib` + `test`) via `dart format --output=none --set-exit-if-changed lib test`. Supersedes the previously recorded `16`. [Measured 2026-10-23]
-- **Release APK size:** `41.24 MB` (43,240,043 bytes), arm64, unminified (`isMinifyEnabled = false`). Ratchet floor — must not grow. [Measured 2026-10-22]
+- **Unformatted Dart files:** `15` (`lib` + `test`) via `dart format --output=none --set-exit-if-changed lib test`. [Measured 2026-10-23]
+- **Release APK size:** `41.24 MB` floor (`43,240,043` bytes; `EX-006` owner-accepted `43,240,139` bytes / `+96 B`), arm64, unminified (`isMinifyEnabled = false`). Note: `pubspec.yaml:57` retains `sqflite_common_ffi` in `dependencies:` for Windows release builds (`D-004` / `G3`); Web milestone measures `<= 0` delta from current `HEAD`. [Verified 2026-12-08]
 - **Database schema:** v11, 5 tables, sequential `if (oldVersion < N)` migrations. [Verified 2026-10-15]
 - **City dataset:** 514 cities across 34 provinces (`assets/data/cities.json`). [Verified 2026-10-22]
 - **Display State model:** 9 sealed states with deterministic priority — prayer cycle (Pre-Adzan → Adzan → Iqomah → Sholat) → Midnight Standby → Slideshow Announcement → Imam Schedule → Wisdom Quote → Standby (fallback), on a 1 s tick. [Verified 2026-10-22]
@@ -60,59 +64,46 @@
 
 ---
 
-## 📝 Session Checkpoint: 2026-10-23 (Version-Drift Spec — 3 Clarification Iterations, Readiness 100/100)
+## 📝 Session Checkpoint: 2026-12-08 (Flutter Web Offline-First PWA — Discovery, Spec v1.4.0 100/100 & Plan v1.2.0 100/100 Complete)
 
 - **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Phase 1 (Specification) — ✅ Complete and verified.
+- **Current SDLC Phase:** Phase 2 (Implementation Plan) — ✅ Complete at **100/100**. Ready for Phase 3 (`/to-code` in a new session). Zero production code written.
 - **Active Artifacts:**
-  - `docs/discovery/about-page-version-drift-discovery.md` — Status: ✅ Finalized (280 lines, upstream)
-  - `docs/spec/about-page-version-drift-spec.md` — Status: ✅ **v1.2.0** (722 lines) — 7 REQ · 9 CON · **14 AC**. Readiness Score **100/100** (Completeness 40 · Clarity 30 · Alignment 30 · Critical Flaw Veto: none), verified by three independent clarification iterations.
-  - `docs/audit/about-page-version-drift-spec-clarification.md` — Status: ✅ Finalized (535 lines) — Iterations 1 (79), 2 (91), 3 (100, post-remediation verification)
-  - `docs/audit/about-page-version-drift-spec-decisions.md` — Status: ✅ Finalized (97 lines) — Grilling Alignment Log
+  - `docs/discovery/flutter-web-pwa-discovery.md` — Status: ✅ Finalized (Option B Standalone Offline-First Web PWA, `sqflite_common_ffi_web`, manual local release to GitHub Pages project site)
+  - `docs/spec/flutter-web-pwa-spec.md` — Status: ✅ **v1.4.0 Revised** (Readiness Score: **100/100**, `11 REQ · 7 CON · 14 AC · 8 D · 3 VO`)
+  - `docs/audit/flutter-web-pwa-spec-clarification.md` — Status: ✅ Finalized (`REMEDIATION STATUS: RESOLVED — 78 → 96 → 100/100`)
+  - `docs/audit/flutter-web-pwa-spec-decisions.md` — Status: ✅ Finalized (Spec grilling decisions `G1`–`G3`)
+  - `docs/plan/flutter-web-pwa-plan.md` — Status: ✅ **v1.2.0 Planned** (Readiness Score: **100/100**, 4 phases, **21 vertical tasks**: `3 S · 16 M · 2 L · 0 XL`, 4 Plan B contingencies, per-task `check:task` matrix)
+  - `docs/audit/flutter-web-pwa-plan-clarification.md` — Status: ✅ Finalized (`REMEDIATION STATUS: RESOLVED — 92 → 100/100`)
+  - `docs/audit/flutter-web-pwa-plan-decisions.md` — Status: ✅ Finalized (Plan grilling decisions `PG-1`–`PG-2`, `PL-1`–`PL-5`)
+  - `docs/reviews/flutter-web-pwa-review.md` — Status: ⏳ Pending (Phase 4)
 - **Achieved Milestones:**
-  - **Resolved the spec's blocking contradiction (C1).** `REQ-004` (every named Display State must be a `CONTEXT.md` term) contradicted `AC-005` (all nine states must be named), because `CONTEXT.md` named only **eight of nine** — "Sholat" was the sole omission. Owner chose **Option A**: add the term. `CONTEXT.md` now defines all nine Display States.
-  - **Corrected the mandated About copy.** Now `9 status tampilan otomatis: Standby → Pre-Adzan → Adzan → Iqomah → Sholat → Slideshow Announcement → Imam Schedule → Wisdom Quote → Midnight Standby` — "status" instead of "mode", matching four domain-layer precedents and clearing the `CONTEXT.md` `_Avoid_: screen mode` collision.
-  - **Proved empirically that the defect reached the AOT path.** Read-only byte-scan of the existing release `libapp.so`: `"1.2.2"` present, `"1.4.4"` absent.
-  - **Closed the anti-regression guard hole.** `AC-011` rewritten from a `<digits>.<digits>.<digits>` regex (cannot match a bare build number) to a **structural assertion**.
-  - **Added `AC-014`** for the mixed-null manifest branch (`version: 1.4.4` with no `+`).
-  - **Re-aligned every `CONTEXT.md:NN` anchor** after the glossary amendment shifted all entries below it.
-- **Updated Files:** `CONTEXT.md` (+1 term `Sholat`), `docs/spec/...-spec.md` (v1.0.0 → v1.2.0, 31 surgical edits), `docs/audit/...-spec-clarification.md` (new), `docs/audit/...-spec-decisions.md` (new). **No production code touched.**
-- **Decisions Made:** `AC-004` verification = `flutter test --dart-define=…` only (release byte-scan declined, recorded as a `CAUTION` with a release-gate mitigation hook). Audit/Author separation preserved; the third verification pass caught two self-inflicted defects from the preceding remediation.
-- **Next Action / Pending:** `/to-plan` (completed in the following checkpoint).
-
-<!-- checkpoint-tail: Version-drift spec reached 100/100 at v1.2.0 with 14 AC after three clarification iterations; blocking contradiction resolved by adding "Sholat" to CONTEXT.md; AC-011 hardened to a structural assertion; AC-014 added for the mixed-null branch. Next: /to-plan. -->
-
----
-
-## 📝 Session Checkpoint: 2026-10-23 (Phase 2 — Plan Authored, Audited, Remediated to 100/100)
-
-- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Phase 2 (Devising a Plan) — ✅ Complete at **100/100**. 🛑 **Pause Rule pending:** awaiting explicit owner approval before `/to-code`. No production code written.
-- **Active Artifacts:**
-  - `docs/plan/about-page-version-drift-plan.md` — Status: ✅ **v1.2.0**, 15 tasks across 4 phases, **Readiness 100/100** (Completeness 40 · Clarity 30 · Alignment 30). Change set: 3 CREATE + 2 MODIFY (+ `CONTEXT.md` pre-completed).
-  - `docs/audit/about-page-version-drift-plan-clarification.md` — Status: ✅ Finalized — Iteration 1 scored **79/100** (Critical Flaw Veto), now stamped `REMEDIATION STATUS: RESOLVED` with projection `79 → 96 → 100`.
-- **Achieved Milestones:**
-  - Authored the plan implementing Spec v1.2.0 as **4 phases / 15 tasks** (all XS–S, max 2 files, vertical slices, every phase ending in `VERIFY` + `APPROVAL`): P1 seam + manifest oracle; P2 nine-state copy + widget harness; P3 structural scan, build-override proof, D-Pad invariance; P4 living docs + release gate.
-  - **Audited the plan and found 6 real defects, 2 of them measured against the live toolchain** — see KB Dead-End #7. Scored 79/100 with the Critical Flaw Veto, because both gates were red by construction.
-  - **Owner decisions recorded:** (a) `AC-011` detection rule = **Option A marker-based scan** (strip comments → match `RegExp(r'Versi ')`/`RegExp(r'Build ')` → require the seam import; plus absence scan), with the known consumer as a second layer and a **closed allowlist explicitly rejected** as brittle; (b) `TASK-013` keeps both `docs/ARCHITECTURE.md` drift corrections (`19→20 terms`, stale `1.4.3+14`) as an owner-sanctioned addition to the Spec §8 mandate, exact scope only — anything further is `NOTICED BUT NOT TOUCHING`.
-  - **Remediation pass 1 (v1.1.0):** eight surgical corrections — scoped analyzer, formatter count semantics, change-set arithmetic, `AC-003` locus, `TASK-009` cross-reference, override-isolation rule, `TASK-008` rewrite, gate-semantics note. Projection 96.
-  - **Refinement pass 2 (v1.2.0):** four closures to reach 100 — (i) `AC-003` proven by **exhaustion** (`displayName ∈ {buildName, unavailable}`, independently for each field, + non-empty/non-numeric placeholder) so it no longer rests on an uninstantiable `null` branch; (ii) `CON-006` proven by an import scan; (iii) **STEP-0 Baseline Capture** block removing every "moving number"; (iv) `RISK-002` empty-string-define defence actually asserted in `TASK-002`.
-  - Pre-verified `TASK-008`'s expected match set: only `about_section.dart:17,18,163` in all of `lib/presentation`; `splash_page.dart:51` has a lower-case *"versi lama"* comment that the capitalised marker and comment-stripping both neutralise.
-- **Dead-Ends (Do NOT Repeat):** KB #6 (tautological single-filename guard) and KB #7 (boolean gates red by construction) were both discovered and rejected in this session. KB #2/#3 also applied.
+  - Completed full Phase 0–2 lifecycle for **Flutter Web Offline-First PWA** targeting dedicated GitHub Pages project site `https://github.com/GulajavaMinistudio/miqotul-khoir-tv-masjid-web` (`https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/`, `--base-href "/miqotul-khoir-tv-masjid-web/"`, zero GitHub Actions CI).
+  - Eliminated all architectural & test-harness traps before coding: `lib/bootstrap/` Composition Root (`E1`), pure-memory `StoredSlideshowImage` for `0` `dart:io` in `lib/presentation/` (`E2`), split `WebViewportFrame` + `WebPortraitGuidanceOverlay` (`E3`), optional `MiqotulKhoirApp.bootstrapContext` for `test/widget_test.dart:21` (`PL-2`), optional provider fallback on `MainDisplayPage` for `main_display_page_test.dart` (`PL-1`), and non-blocking `TASK-001b` for `flutterfire configure` (`PG-1`).
+- **Dead-Ends (Do NOT Repeat):**
+  - See KB Dead-End #8 (`lib/core/platform/platform_bootstrap` boundary violation & single outer `WebViewportGuard` `Directionality` crash).
+  - Never couple `AudioAlertServiceImpl` to `lib/core/` (`AudioUnlockController`) — pass a plain `onAutoplayBlocked` callback from `lib/main.dart` so `lib/data/` only imports `lib/domain/`.
 - **Updated Files:**
-  - `docs/plan/about-page-version-drift-plan.md` — NEW, then v1.0.0 → v1.1.0 → **v1.2.0** via surgical edits only.
-  - `docs/audit/about-page-version-drift-plan-clarification.md` — NEW (190 lines): 7 findings (C-1…C-7), 5-Axis matrix, decision log, three-column score projection.
-  - `.agents/instructions/memory.instructions.md` — KB extended, 6 old checkpoints compacted, this checkpoint appended.
-  - **`lib/` and `test/` are untouched.** `docs/plan/` and `docs/audit/` are still untracked; no commits made.
-- **Decisions Made:**
-  - Every gate is **baseline-relative**, never exit-code-zero; thresholds were measured before being written.
-  - The proposed 3-way task split from the planning Q&A (`TASK-005A/B`, `013A/B`, `014A/B` → 18 tasks) was **proposed but NOT applied** — the plan still has **15 tasks**. Do not assume it exists.
-  - Plan-level residuals carried to `/to-review`: the Spec §7 table still has no `AC-003` locus (plan supplies it; Spec row is an optional Phase-1 follow-up) and release-AOT version parity remains a manual release-gate inspection by owner decision.
+  - `docs/discovery/flutter-web-pwa-discovery.md` — Created & refined for dedicated GitHub Pages project site
+  - `docs/spec/flutter-web-pwa-spec.md` — Created & remediated to v1.4.0 (**100/100**)
+  - `docs/audit/flutter-web-pwa-spec-clarification.md` & `docs/audit/flutter-web-pwa-spec-decisions.md` — Created & resolved
+  - `docs/plan/flutter-web-pwa-plan.md` — Created & remediated to v1.2.0 (**100/100**)
+  - `docs/audit/flutter-web-pwa-plan-clarification.md` & `docs/audit/flutter-web-pwa-plan-decisions.md` — Created & resolved
+  - `.agents/instructions/memory.instructions.md` — Compacted 2 old `2026-10-23` checkpoints after KB promotion and recorded this checkpoint
+  - **`lib/`, `test/`, `web/`, and `pubspec.yaml` are completely untouched; no git commits made.**
+- **Decisions Made (All Locked):**
+  - `D-001`: PNG asset compression (`assets/images/`, 11.55 MB) explicitly deferred to a separate plan/session.
+  - `D-002`: Enable Firebase Analytics Web (`mqotulkhoir7` via `DefaultFirebaseOptions.web`) strictly post-first-frame, unawaited, `5s` timeout, all errors swallowed; Crashlytics IO-only.
+  - `D-003`: Web Slideshow Announcement hard cap locked at `5 MB` (`5,242,880` bytes) per slot in SQLite schema v12 `slideshow_image_blobs`.
+  - `D-004` (`G3`): Leave `pubspec.yaml:57` (`sqflite_common_ffi` in `dependencies:`) untouched for Windows release builds; enforce `<= 0` net native-library delta from `HEAD` (`VO-003`).
+  - `D-005` (`G1`): Custom subpath-safe `web/sw.js` (`--pwa-strategy=none`) with silent background update activating on next reload/restart (**zero** forced `window.location.reload()`).
+  - `D-006` / `D-007`: Identical `AppVersion.displayName` on Web; `GlassmorphismCard.useBlur: true` default.
+  - `D-008` (`G2`): On Web (`kIsWeb`), `Escape` on `MainDisplayPage` does NOT open Settings, and `Escape` on `PinGatePage`/`SettingsMenuPage` pops back; Android TV unchanged.
+  - `PG-1` / `PG-2`: Isolate `flutterfire configure` into non-blocking `TASK-001b` `[INTERACTIVE AUTH]`; add pure-Dart `tools/serve_web_subpath.dart` in `TASK-010` for 1-command local GitHub Pages simulation.
 - **Next Action / Pending:**
-  - **Await explicit owner approval of the Pause Rule**, then run `/to-code @docs/plan/about-page-version-drift-plan.md` (interactive recommended over `auto`, because `TASK-001` touches production code and `TASK-008` depends on the final shape of `about_section.dart`).
-  - Out of scope, deliberately: Android toolchain upgrade (AGP 8.11.1 → 9.1.0 / Gradle 8.14 → 9.3.1 / Kotlin 2.2.20 → 2.4.0) and decoupling `landingpage/panduan.html:3254`'s hardcoded `1.2.2 (build 5)`.
-  - Commit decision pending: `docs/spec/`, `docs/audit/`, `docs/discovery/`, `docs/plan/` are untracked; `CONTEXT.md`, `AGENTS.md`, and this file are modified.
+  - Start a **new chat session** and invoke `/to-code @docs/plan/flutter-web-pwa-plan.md` (interactive, recommended) or `/to-code auto @docs/plan/flutter-web-pwa-plan.md`, beginning with `STEP-0` baseline capture (`VO-003`) and `TASK-001`.
+  - Remember `TASK-001b` (`flutterfire configure --project=mqotulkhoir7 --platforms=android,web`) requires interactive Firebase CLI auth before `VERIFY-P4`.
 
-<!-- checkpoint-tail: Phase 2 COMPLETE — plan v1.2.0 at 100/100 (15 tasks, 4 phases, 3 CREATE + 2 MODIFY), audit 79→96→100 with two measured gate defects fixed and AC-003 proven by exhaustion. Pause Rule pending explicit approval; no production code touched. Next: /to-code interactive. Split proposal NOT applied. -->
+<!-- checkpoint-tail: Flutter Web Offline-First PWA Phase 0-2 COMPLETE — Spec v1.4.0 (100/100) and Plan v1.2.0 (100/100, 21 vertical tasks, 0 XL) locked for GitHub Pages subpath /miqotul-khoir-tv-masjid-web/ with zero production code touched. Start a new session with /to-code @docs/plan/flutter-web-pwa-plan.md starting at STEP-0. -->
 
 ---
