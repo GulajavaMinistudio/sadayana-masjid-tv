@@ -250,6 +250,8 @@ void main() {
         await tester.pumpWidget(buildTestable());
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Kunci Jadwal'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Kunci Jadwal'));
         await tester.pump();
 
@@ -267,6 +269,8 @@ void main() {
         await tester.pumpWidget(buildTestable());
         await tester.pumpAndSettle();
 
+        await tester.ensureVisible(find.text('Kunci Jadwal'));
+        await tester.pumpAndSettle();
         await tester.tap(find.text('Kunci Jadwal'));
         await tester.pump();
 

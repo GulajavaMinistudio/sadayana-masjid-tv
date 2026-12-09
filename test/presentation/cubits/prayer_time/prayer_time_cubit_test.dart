@@ -71,15 +71,14 @@ void main() {
         dailyPrayerTimes: tDailyPrayerTimes,
         lastCalculatedAt: DateTime.now(),
       ),
-      act: (cubit) => cubit.recalculate(),
+      act: (cubit) async {
+        await Future<void>.delayed(Duration.zero);
+        await cubit.recalculate();
+      },
+      skip: 2,
       expect: () => [isA<PrayerTimeLoading>(), isA<PrayerTimeLoaded>()],
       verify: (_) {
-        // Called 1x in constructor (async) + 1x recalculate = 2
-        // Note: seed doesn't prevent constructor from running logic, but Future.microtask
-        // might execute AFTER seed is applied.
-        // blocTest applies seed immediately.
-        // Let's verify called(2). If 1, we adjust.
-        verify(() => mockUseCase.execute()).called(greaterThanOrEqualTo(1));
+        verify(() => mockUseCase.execute()).called(2);
       },
     );
   });

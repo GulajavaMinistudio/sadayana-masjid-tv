@@ -1,7 +1,8 @@
-﻿import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'package:miqotul_khoir_tv/data/datasources/database_helper.dart';
+import 'package:miqotul_khoir_tv/domain/errors/web_storage_unavailable_exception.dart';
 
 /// Unit tests untuk [DatabaseHelper].
 ///
@@ -520,4 +521,143 @@ void main() {
 
     await db.close();
   });
+
+  // ---------------------------------------------------------------------------
+  // TEST-012 s.d. TEST-016: Schema v12, Web path, Concurrent Guard & Fail-Safe
+  // ---------------------------------------------------------------------------
+
+  test(
+    'TEST-012: Fresh install creates slideshow_image_blobs table (v12)',
+    () async {
+      final db = await createTestDatabase();
+
+      final tables = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='slideshow_image_blobs'",
+      );
+
+      expect(tables, hasLength(1));
+
+      final columns = await db.rawQuery(
+        'PRAGMA table_info(slideshow_image_blobs)',
+      );
+      final colNames = columns.map((c) => c['name'] as String).toSet();
+      expect(colNames, containsAll(['stored_key', 'bytes', 'updated_at']));
+    },
+  );
+
+  test(
+    'TEST-013: Live migration v11→v12 creates slideshow_image_blobs while preserving existing rows',
+    () async {
+      final db = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      await db.execute('''
+        CREATE TABLE settings (
+          id INTEGER PRIMARY KEY CHECK (id = 1),
+          mosque_name TEXT NOT NULL DEFAULT ''
+        )
+      ''');
+      await db.insert('settings', {'id': 1, 'mosque_name': 'Masjid Al-Ikhlas'});
+      await db.execute('''
+        CREATE TABLE slideshow_images (
+          slot_index INTEGER PRIMARY KEY CHECK (slot_index BETWEEN 1 AND 3),
+          file_name TEXT NOT NULL,
+          stored_path TEXT NOT NULL UNIQUE
+        )
+      ''');
+      await db.insert('slideshow_images', {
+        'slot_index': 1,
+        'file_name': 'slide.png',
+        'stored_path': '/data/slide.png',
+      });
+
+      final helper = DatabaseHelper();
+      await helper.onUpgradeForTesting(db, 11, 12);
+
+      final blobTable = await db.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='table' AND name='slideshow_image_blobs'",
+      );
+      expect(blobTable, hasLength(1));
+
+      final settingsRows = await db.query('settings');
+      expect(settingsRows.single['mosque_name'], equals('Masjid Al-Ikhlas'));
+      final slideRows = await db.query('slideshow_images');
+      expect(slideRows.single['stored_path'], equals('/data/slide.png'));
+
+      await db.close();
+    },
+  );
+
+  test(
+    'TEST-014: DatabaseOpenConfig separates Web virtual name from IO path',
+    () {
+      final webConfig = DatabaseOpenConfig.web('miqotul_khoir.db');
+      final ioConfig = DatabaseOpenConfig.io(
+        '/app/databases',
+        'miqotul_khoir.db',
+      );
+
+      expect(webConfig.isWeb, isTrue);
+      expect(webConfig.path, equals('miqotul_khoir.db'));
+      expect(ioConfig.isWeb, isFalse);
+      expect(ioConfig.path, contains('miqotul_khoir.db'));
+      expect(ioConfig.path, isNot(equals('miqotul_khoir.db')));
+    },
+  );
+
+  test(
+    'TEST-015: Concurrent DatabaseHelper().database calls invoke opener once',
+    () async {
+      var openCalls = 0;
+      final memDb = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      final helper = DatabaseHelper();
+      helper.configureForTesting(
+        isWeb: true,
+        openDatabaseFn:
+            (path, {version, onConfigure, onCreate, onUpgrade}) async {
+              openCalls++;
+              await Future<void>.delayed(const Duration(milliseconds: 20));
+              return memDb;
+            },
+      );
+
+      final results = await Future.wait([
+        helper.database,
+        helper.database,
+        helper.database,
+      ]);
+
+      expect(openCalls, equals(1));
+      expect(results[0], same(memDb));
+      expect(results[1], same(memDb));
+      expect(results[2], same(memDb));
+    },
+  );
+
+  test(
+    'TEST-016: Web open failure wraps error as WebStorageUnavailableException and allows retry',
+    () async {
+      var attempts = 0;
+      final memDb = await databaseFactoryFfi.openDatabase(inMemoryDatabasePath);
+      final helper = DatabaseHelper();
+      helper.configureForTesting(
+        isWeb: true,
+        openDatabaseFn:
+            (path, {version, onConfigure, onCreate, onUpgrade}) async {
+              attempts++;
+              if (attempts == 1) {
+                throw Exception('SecurityError: IndexedDB access denied');
+              }
+              return memDb;
+            },
+      );
+
+      await expectLater(
+        helper.database,
+        throwsA(isA<WebStorageUnavailableException>()),
+      );
+
+      final recovered = await helper.database;
+      expect(recovered, same(memDb));
+      expect(attempts, equals(2));
+    },
+  );
 }

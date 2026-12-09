@@ -71,8 +71,16 @@ class DisplayStateCubit extends Cubit<DisplayState> {
 
   /// Inisialisasi cubit: load settings, start subscriptions & timer.
   Future<void> init() async {
-    // 1. Load Settings & Config
-    await _loadConfig();
+    // 1. Load Settings & Config (tangkap error cold-start storage seperti
+    // WebStorageUnavailableException agar tidak menjadi unhandled async error
+    // sebelum SplashPage menampilkan layar pemulihan).
+    try {
+      await _loadConfig();
+    } catch (_) {
+      // Gunakan default TransitionConfig sampai Settings berhasil dimuat ulang.
+    }
+
+    if (isClosed) return;
 
     // 2. Subscribe ke PrayerTimeCubit
     _prayerTimeSubscription = _prayerTimeCubit.stream.listen((prayerState) {

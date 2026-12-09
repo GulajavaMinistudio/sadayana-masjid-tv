@@ -1,10 +1,9 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../../core/theme/islamic_colors.dart';
 import '../../../../domain/entities/display_state.dart';
 import '../../../widgets/islamic_background.dart';
+import '../../../widgets/stored_slideshow_image.dart';
 
 /// Layout runtime full-screen untuk menampilkan Slideshow Pengumuman Masjid.
 ///
@@ -72,13 +71,13 @@ class SlideshowLayout extends StatelessWidget {
 
         // ── Gambar pengumuman (TASK-041) ─────────────────────────────────── //
         // BoxFit.scaleDown memastikan gambar tidak ter-crop (REQ-021, PAT-005).
-        // errorBuilder menampilkan placeholder aman jika file tidak ditemukan (TS-P7-004).
+        // errorBuilder menampilkan placeholder aman jika gambar tidak ditemukan (TS-P7-004).
         Positioned.fill(
-          child: Image.file(
-            File(state.currentImage.storedPath),
+          child: StoredSlideshowImage(
+            storedPath: state.currentImage.storedPath,
             fit: BoxFit.scaleDown,
             alignment: Alignment.center,
-            errorBuilder: (_, _, _) => _buildErrorPlaceholder(),
+            errorBuilder: (_) => _buildErrorPlaceholder(),
           ),
         ),
 

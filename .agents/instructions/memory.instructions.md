@@ -12,7 +12,8 @@
 > This section accumulates cross-session knowledge that must survive compaction.
 > Do NOT delete entries here.
 > **Compacted 2026-10-23:** checkpoints from 2026-06-03 → 2026-10-22 (6 sessions) removed after promotion; their durable findings now live below.
-> **Compacted 2026-12-08:** checkpoints from 2026-10-23 (`about-page-version-drift`, 2 sessions — already implemented) removed per owner request after promoting updated baselines & Web PWA architecture patterns below. Active checkpoint tracks the Flutter Web Offline-First PWA initiative.
+> **Compacted 2026-12-08:** checkpoints from 2026-10-23 (`about-page-version-drift`, 2 sessions — already implemented) removed per owner request after promoting updated baselines & Web PWA architecture patterns below.
+> **Compacted 2026-12-09:** stale planning checkpoint from 2026-12-08 (`flutter-web-pwa` Phase 0–2, 1 checkpoint) removed per owner request after promoting implementation, Iteration 2 re-audit (`GO`), and Diátaxis How-To Guide lessons below.
 
 ### Architecture & Patterns
 
@@ -33,8 +34,10 @@
 - **Recurring drift mode — "the table was updated, the prose qualifying it was not":** observed **five** times (seam count vs. table, assumption verification text vs. criterion, constraint precision vs. acceptance criterion, lead sentence counting rows beneath it, and change-set arithmetic "2 created, 3 modified" vs. a 3+2 reality). The remedy is a **re-audit pass that diffs prose against tables**, not a checklist review. [Source: Session 2026-10-23]
 - **Adding a glossary term shifts every subsequent line citation:** inserting a term into `CONTEXT.md` moves every entry below it, silently invalidating the `CONTEXT.md:NN` anchors of every dependent document. After any glossary amendment, **re-resolve every anchor against the live file**. [Source: Session 2026-10-23]
 - **Agent/Skill separation of powers (SDLC toolkit):** agent files are *personas*, skill files are *procedures*; `.opencode/` was the original master, mirrored into `.agents/` (Antigravity) and `.github/` (Copilot). Phases are session-locked: an Auditor records findings and hands remediation to the authoring phase — it never edits the artifact it audits. [Source: Session 2026-06-03]
-- **Flutter Web Clean Architecture seam topology (`lib/bootstrap/` + `lib/core/platform/`):** Composition-root bootstrap (`lib/bootstrap/`) isolates `Platform.*`, SQLite factory (`sqflite_common_ffi` vs `sqflite_common_ffi_web`), orientation lock, and Firebase/Crashlytics (imported ONLY by `lib/main.dart`), keeping `lib/core/` strictly Flutter + `package:web` only (`docs/ARCHITECTURE.md:215`). Reading slideshow bytes via `SlideshowFileStorageService.readImageBytes` + `StoredSlideshowImage` (`Image.memory`) keeps `lib/presentation/` at `0` `dart:io` and `0` conditional imports. [Source: Session 2026-12-08]
-- **GitHub Pages static PWA constraints (no COOP/COEP):** Target standard CanvasKit JS (`flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"`), IndexedDB-backed `sqflite_common_ffi_web`, relative `./` manifest/SW, `.nojekyll`, and silent background SW updates (zero forced `window.location.reload()` on live mosque displays). [Source: Session 2026-12-08]
+- **Flutter Web Clean Architecture seam topology (`lib/bootstrap/` + `lib/core/platform/`):** Composition-root bootstrap (`lib/bootstrap/`) isolates `Platform.*`, SQLite factory (`sqflite_common_ffi` vs `sqflite_common_ffi_web`), orientation lock, and Firebase/Crashlytics (imported ONLY by `lib/main.dart`), keeping `lib/core/` strictly Flutter + `package:web` (`*_web.dart` only, `docs/ARCHITECTURE.md:215`). Reading slideshow bytes via `SlideshowFileStorageService.readImageBytes` + `StoredSlideshowImage` (`Image.memory`) keeps `lib/presentation/` at `0` `dart:io` and `0` conditional imports, enforced mechanically by `test/analysis/web_architecture_purity_test.dart`. [Source: Session 2026-12-08]
+- **GitHub Pages static PWA constraints (no COOP/COEP):** Target standard CanvasKit JS (`flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"`), IndexedDB-backed `sqflite_common_ffi_web`, relative `./` manifest/SW, `.nojekyll`, and silent background SW updates (`web/sw.js`: zero `skipWaiting()`/`clients.claim()`, fail-fast `CORE_PRECACHE_URLS` install, runtime cache restricted to `status === 200 && type === 'basic'`). Always bump `CACHE_VERSION` per Web release. [Source: Session 2026-12-08]
+- **`StatefulWidget` Composition Root & `WebViewportFrame.syncScreenUtil`:** Keep global Cubits, repositories, and `AudioAlertServiceImpl` initialized once in `_MiqotulKhoirAppState.initState()` (`StatefulWidget` hoisted outside `ScreenUtilInit`) so `ScreenUtilInit.didChangeMetrics()` on Web resize/Fullscreen never leaks Cubits, `Timer.periodic`, or `AudioPlayer`. Call `WebViewportFrame.syncScreenUtil(context)` inside `ScreenUtilInit.builder` because `flutter_screenutil 5.9.3` reads `View.of(context)` instead of parent `MediaQuery`. Wrap `DisplayStateCubit.init()` `_loadConfig()` with `try/catch` + `if (isClosed) return` so blocked IndexedDB on cold start never crashes the tick loop before `SplashPage` retries. [Source: Session 2026-12-08]
+- **Web Upload Atomicity, Audio Timeout & Input Ergonomics (`D-003`, `D-008`):** `SlideshowSectionCubit.replaceSlot()` must run `importImage` + `save` before `deleteStoredImage(old)` so rejected `> 5 MB` or corrupt files leave the active slot intact. Bound `AudioAlertServiceImpl._playOnce()` on Web with a `2s` timeout so pre-gesture suspended `AudioContext.resume()` triggers `onAutoplayBlocked` instead of hanging `_operationQueue`. In `PinInputWidget`, track `_lastProcessedHiddenText` + listen to `_hiddenFocusNode` (and put `skipTraversal: true` on `PinGatePage`/`SettingsMenuPage` outer `Focus`). [Source: Session 2026-12-08]
 
 ### Dead-Ends (Do NOT Repeat)
 
@@ -48,62 +51,55 @@
 | 6 | Guarding a version invariant by asserting one hard-coded filename imports the seam | True by construction and never examines a new surface — a tautology, not a guard. The exact regression it exists to catch (a second version-displaying surface using a literal) would pass silently. | Marker-based scan: strip comments, match the rendered markers (`RegExp(r'Versi ')` / `RegExp(r'Build ')`), require the seam import; plus an absence scan for `version`/`buildNumber` display members. Add the known consumer as a second layer only — a closed allowlist is brittle. |
 | 7 | Binding a whole-package `dart analyze` and a `--set-exit-if-changed` formatter run as boolean gates | Both are red at baseline (1 pre-existing warning; 15 unformatted files, exit 1). A permanently red gate invites the three forbidden escapes: widen scope, lower a floor, add a suppression. | Measure first, then bind: `dart analyze lib test` (0 warnings / 4 infos) and count `Changed` lines of `dart format --output=none --set-exit-if-changed lib test` against the measured baseline. |
 | 8 | Placing `PlatformBootstrap` in `lib/core/platform/` or wrapping `ScreenUtilInit`/`MaterialApp` in a single `WebViewportGuard` that renders banner text | Violates `docs/ARCHITECTURE.md:215` (`lib/core/` must have 0 `data`/`domain`/`presentation` imports) and crashes outside `MaterialApp` due to missing `Directionality`/`MediaQuery`/`Theme`. | Place `PlatformBootstrap` in Composition Root tier `lib/bootstrap/` (imported only by `main.dart`) and split viewport framing into outer `WebViewportFrame` (`MediaQueryData.fromView`, zero text) + inner `WebPortraitGuidanceOverlay` (inside `MaterialApp.builder`). |
+| 9 | Relying solely on `WebViewportFrame`'s parent `MediaQuery` around `ScreenUtilInit` and instantiating Cubits inside `ScreenUtilInit.builder` | `flutter_screenutil 5.9.3` ignores parent `MediaQuery` and reads `View.of(context)` directly (3.85× `.h` overflow in portrait); browser resize/Fullscreen fires `didChangeMetrics()`, leaking Cubits, 1 s timers, and `AudioPlayer`s. | Call `WebViewportFrame.syncScreenUtil(context)` inside `ScreenUtilInit.builder`, and hoist global Cubits/repos into `StatefulWidget` (`MiqotulKhoirApp.initState`) above `ScreenUtilInit`. |
+| 10 | Calling `skipWaiting()` / `clients.claim()` or wrapping all `PRECACHE_URLS` in a single `try/catch` inside `web/sw.js` | Hijacks active live signage mid-countdown (`D-005`) and wipes working offline cache if partial install drops critical `main.dart.js`/`sqlite3.wasm`. | Omit `skipWaiting()`/`clients.claim()`, fail `install` atomically on any `CORE_PRECACHE_URLS` non-OK fetch, isolate optional `chromium/` chunks, and restrict runtime cache to `status === 200 && type === 'basic'`. |
+| 11 | Relying only on `Focus.onKeyEvent` for `PinInputWidget` on Web without deduplicating controller notifications | Web DOM `selection`/`composing` updates re-trigger `_hiddenController` listeners in the same frame (`112236` double-entry), and tapping steals wrapper highlight. | Track `_lastProcessedHiddenText` in `_onHiddenTextChanged()`, suppress `Focus` digit keys on Web while hidden `TextField` has focus, and listen to `_hiddenFocusNode` for `goldAmber` highlight. |
 
 ### Key Metrics & Baselines
 
-- **Passing tests:** `562 / 562` across 61 test files — `flutter test --reporter=expanded` (`about-page-version-drift` completed). [Measured 2026-10-23, `docs/ARCHITECTURE.md:277`]
-- **Analyzer findings:** whole-package `dart analyze` = 0 errors / **1 warning** / 4 infos (exit 2; the warning is `tools/replace_opacity.dart`). Scoped `dart analyze lib test` = **0 errors / 0 warnings / 4 infos** (exit 0). Floors: warnings `≤ 1`, infos `≤ 4`. [Measured 2026-10-23]
-- **Unformatted Dart files:** `15` (`lib` + `test`) via `dart format --output=none --set-exit-if-changed lib test`. [Measured 2026-10-23]
-- **Release APK size:** `41.24 MB` floor (`43,240,043` bytes; `EX-006` owner-accepted `43,240,139` bytes / `+96 B`), arm64, unminified (`isMinifyEnabled = false`). Note: `pubspec.yaml:57` retains `sqflite_common_ffi` in `dependencies:` for Windows release builds (`D-004` / `G3`); Web milestone measures `<= 0` delta from current `HEAD`. [Verified 2026-12-08]
-- **Database schema:** v11, 5 tables, sequential `if (oldVersion < N)` migrations. [Verified 2026-10-15]
+- **Passing tests (baseline vs. current):** Historical `about-page-version-drift` floor `562 / 562` across 61 files; current Flutter Web PWA milestone **`626 / 626`** across 74 test files (`flutter test --reporter=expanded`, zero skips, includes `app_version_consistency_test.dart` & `web_architecture_purity_test.dart`). [Verified 2026-12-08]
+- **Analyzer findings:** whole-package `dart analyze` = **0 errors / 1 pre-existing warning (`tools/replace_opacity.dart:6`) / 3 infos (`4 issues found`)**. Floors: errors `= 0`, warnings `≤ 1`, infos `≤ 4`. [Verified 2026-12-08]
+- **Unformatted Dart files:** `10` pre-existing (`lib` + `test`) via `dart format --output=none --set-exit-if-changed lib test` (improved from `15` floor; `0` new files unformatted). [Verified 2026-12-08]
+- **Release APK & Web bundle metrics:** Floor `41.24 MB` (`43,240,043` B; `EX-006` `43,240,139` B); current arm64 APK `44,395,761` bytes (`42.3 MB`, `0` native `.so` added by Web deps `sqflite_common_ffi_web`/`web`, contains pre-existing `libsqlite3.so` `1,731,512` B from `sqflite_common_ffi` in `dependencies` + uncommitted local `android/` AGP `9.3.1`). CanvasKit Web build `--base-href "/miqotul-khoir-tv-masjid-web/"` exits `0` with `37` `CORE_PRECACHE_URLS` + `2` `OPTIONAL_PRECACHE_URLS` verified in `build/web/` (`sw.js` `mkt-pwa-v1.4.4+15-r4`). [Verified 2026-12-08]
+- **Database schema:** **v12**, 6 tables (`settings`, `cities`, `slideshow_images`, `imams`, `imam_schedules`, additive Web BLOB table `slideshow_image_blobs`). [Verified 2026-12-08]
+- **Canonical ADRs:** `0001`–`0005` in `docs/adr/` (`0003` SQLite WASM + BLOBs, `0004` CanvasKit subpath PWA + local release, `0005` `lib/bootstrap/` + `StoredSlideshowImage`). [Verified 2026-12-08]
 - **City dataset:** 514 cities across 34 provinces (`assets/data/cities.json`). [Verified 2026-10-22]
 - **Display State model:** 9 sealed states with deterministic priority — prayer cycle (Pre-Adzan → Adzan → Iqomah → Sholat) → Midnight Standby → Slideshow Announcement → Imam Schedule → Wisdom Quote → Standby (fallback), on a 1 s tick. [Verified 2026-10-22]
 - **Domain glossary:** `CONTEXT.md` holds **20 terms** across 3 groups (19 + `Sholat`, added 2026-10-23). [Verified 2026-10-23]
 - **Flutter / Dart:** Flutter 3.47.6 stable, Dart 3.13.5, SDK constraint `^3.11.0`. [Verified 2026-10-22]
-- **Android toolchain floor:** AGP 8.11.1, Gradle 8.14, Kotlin 2.2.20, minSdk 24, `compileSdk`/`targetSdk` 37. Flutter 3.47.6 template ships AGP 9.1.0 / Gradle 9.3.1 / Kotlin 2.4.0 — the project trails the template and emits three "will soon be dropped" warnings. `compileSdk 37` is unsupported by AGP 8.11.1 (caps at API 36); the build still succeeds. [Verified 2026-10-22]
+- **Android toolchain note:** `HEAD` used AGP 8.11.1 / Gradle 8.14 / Kotlin 2.2.20 (`compileSdk`/`targetSdk` 37); local working tree currently holds uncommitted AGP `9.3.1` / Gradle `9.5.0` / Kotlin `2.4.20` (`kotlin.incremental=false`) kept separate from Web commits. [Observed 2026-12-08]
 
 ---
 
-## 📝 Session Checkpoint: 2026-12-08 (Flutter Web Offline-First PWA — Discovery, Spec v1.4.0 100/100 & Plan v1.2.0 100/100 Complete)
+## 📝 Session Checkpoint: 2026-12-09 (Flutter Web Offline-First PWA — Phases 1–4, Iteration 2 `GO` Re-Audit & How-To Guide Complete)
 
 - **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Phase 2 (Implementation Plan) — ✅ Complete at **100/100**. Ready for Phase 3 (`/to-code` in a new session). Zero production code written.
+- **Current SDLC Phase:** Phase 6 (`/to-docs`) — ✅ Complete (`Verdict: GO` in Iteration 2 Re-Audit; uncommitted working tree awaiting user's selective commit & GitHub Pages copy)
 - **Active Artifacts:**
-  - `docs/discovery/flutter-web-pwa-discovery.md` — Status: ✅ Finalized (Option B Standalone Offline-First Web PWA, `sqflite_common_ffi_web`, manual local release to GitHub Pages project site)
-  - `docs/spec/flutter-web-pwa-spec.md` — Status: ✅ **v1.4.0 Revised** (Readiness Score: **100/100**, `11 REQ · 7 CON · 14 AC · 8 D · 3 VO`)
-  - `docs/audit/flutter-web-pwa-spec-clarification.md` — Status: ✅ Finalized (`REMEDIATION STATUS: RESOLVED — 78 → 96 → 100/100`)
-  - `docs/audit/flutter-web-pwa-spec-decisions.md` — Status: ✅ Finalized (Spec grilling decisions `G1`–`G3`)
-  - `docs/plan/flutter-web-pwa-plan.md` — Status: ✅ **v1.2.0 Planned** (Readiness Score: **100/100**, 4 phases, **21 vertical tasks**: `3 S · 16 M · 2 L · 0 XL`, 4 Plan B contingencies, per-task `check:task` matrix)
-  - `docs/audit/flutter-web-pwa-plan-clarification.md` — Status: ✅ Finalized (`REMEDIATION STATUS: RESOLVED — 92 → 100/100`)
-  - `docs/audit/flutter-web-pwa-plan-decisions.md` — Status: ✅ Finalized (Plan grilling decisions `PG-1`–`PG-2`, `PL-1`–`PL-5`)
-  - `docs/reviews/flutter-web-pwa-review.md` — Status: ⏳ Pending (Phase 4)
+  - `docs/spec/flutter-web-pwa-spec.md` — Status: ✅ Finalized (`v1.4.0`, `100/100`)
+  - `docs/plan/flutter-web-pwa-plan.md` — Status: ✅ Complete (`TASK-001`, `TASK-001b`, `TASK-002`–`TASK-020`, `VERIFY-P1`–`P4`, `APPROVAL-P1`–`P4` all `[x]`)
+  - `docs/reviews/flutter-web-pwa-review.md` — Status: ✅ Approved (`Iteration 2 Verdict: GO`; 0 Critical/High blockers)
+  - `docs/how-to/flutter-web-pwa-guide.md` — Status: ✅ Finalized (`How-To Guide`, `8/8` cross-links valid, `0` `CONTEXT.md` `_Avoid_` hits)
+  - `docs/adr/0003..0005` & `docs/ARCHITECTURE.md` & `docs/DEVELOPMENT_WORKFLOW.md` (§4.5) — Status: ✅ Updated & synchronized
 - **Achieved Milestones:**
-  - Completed full Phase 0–2 lifecycle for **Flutter Web Offline-First PWA** targeting dedicated GitHub Pages project site `https://github.com/GulajavaMinistudio/miqotul-khoir-tv-masjid-web` (`https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/`, `--base-href "/miqotul-khoir-tv-masjid-web/"`, zero GitHub Actions CI).
-  - Eliminated all architectural & test-harness traps before coding: `lib/bootstrap/` Composition Root (`E1`), pure-memory `StoredSlideshowImage` for `0` `dart:io` in `lib/presentation/` (`E2`), split `WebViewportFrame` + `WebPortraitGuidanceOverlay` (`E3`), optional `MiqotulKhoirApp.bootstrapContext` for `test/widget_test.dart:21` (`PL-2`), optional provider fallback on `MainDisplayPage` for `main_display_page_test.dart` (`PL-1`), and non-blocking `TASK-001b` for `flutterfire configure` (`PG-1`).
+  - Implemented full Flutter Web Offline-First PWA support across `lib/bootstrap/`, `lib/core/platform/`, `lib/domain/`, `lib/data/` (SQLite v12 `slideshow_image_blobs` + `5 MB` cap + 3-slot cache), `lib/presentation/` (`0` `dart:io`, `StoredSlideshowImage`, split `WebViewportFrame` + `WebPortraitGuidanceOverlay`, `WebAudioUnlockBanner`, `WebStorageNotice`, Web `Escape`/mouse/PIN ergonomics), and `web/` PWA host (`sw.js` `mkt-pwa-v1.4.4+15-r4`).
+  - Executed `TASK-001b` (`flutterfire configure --project=mqotulkhoir7 --platforms=android,web --yes`) adding `DefaultFirebaseOptions.web` (`G-FD4QNM8YXS`) with `android` byte-identical, verified live post-first-frame in Chromium (`200`/`204`).
+  - Remediated Iteration 1 audit findings (Stateful `MiqotulKhoirApp`, `DisplayStateCubit.init()` error absorption, `web/sw.js` silent update & core precache atomicity, Web `AudioAlertServiceImpl` 2s timeout, `replaceSlot()` validate-before-delete order, `PinInputWidget` focus highlight, `MainDisplayPage` `ExcludeFocus`, `48×48` portrait banner close target, `web_architecture_purity_test.dart`, and `serve_web_subpath.dart` path containment) and achieved Iteration 2 **`GO`** (`626/626` tests, `0` analyzer errors).
 - **Dead-Ends (Do NOT Repeat):**
-  - See KB Dead-End #8 (`lib/core/platform/platform_bootstrap` boundary violation & single outer `WebViewportGuard` `Directionality` crash).
-  - Never couple `AudioAlertServiceImpl` to `lib/core/` (`AudioUnlockController`) — pass a plain `onAutoplayBlocked` callback from `lib/main.dart` so `lib/data/` only imports `lib/domain/`.
-- **Updated Files:**
-  - `docs/discovery/flutter-web-pwa-discovery.md` — Created & refined for dedicated GitHub Pages project site
-  - `docs/spec/flutter-web-pwa-spec.md` — Created & remediated to v1.4.0 (**100/100**)
-  - `docs/audit/flutter-web-pwa-spec-clarification.md` & `docs/audit/flutter-web-pwa-spec-decisions.md` — Created & resolved
-  - `docs/plan/flutter-web-pwa-plan.md` — Created & remediated to v1.2.0 (**100/100**)
-  - `docs/audit/flutter-web-pwa-plan-clarification.md` & `docs/audit/flutter-web-pwa-plan-decisions.md` — Created & resolved
-  - `.agents/instructions/memory.instructions.md` — Compacted 2 old `2026-10-23` checkpoints after KB promotion and recorded this checkpoint
-  - **`lib/`, `test/`, `web/`, and `pubspec.yaml` are completely untouched; no git commits made.**
-- **Decisions Made (All Locked):**
-  - `D-001`: PNG asset compression (`assets/images/`, 11.55 MB) explicitly deferred to a separate plan/session.
-  - `D-002`: Enable Firebase Analytics Web (`mqotulkhoir7` via `DefaultFirebaseOptions.web`) strictly post-first-frame, unawaited, `5s` timeout, all errors swallowed; Crashlytics IO-only.
-  - `D-003`: Web Slideshow Announcement hard cap locked at `5 MB` (`5,242,880` bytes) per slot in SQLite schema v12 `slideshow_image_blobs`.
-  - `D-004` (`G3`): Leave `pubspec.yaml:57` (`sqflite_common_ffi` in `dependencies:`) untouched for Windows release builds; enforce `<= 0` net native-library delta from `HEAD` (`VO-003`).
-  - `D-005` (`G1`): Custom subpath-safe `web/sw.js` (`--pwa-strategy=none`) with silent background update activating on next reload/restart (**zero** forced `window.location.reload()`).
-  - `D-006` / `D-007`: Identical `AppVersion.displayName` on Web; `GlassmorphismCard.useBlur: true` default.
-  - `D-008` (`G2`): On Web (`kIsWeb`), `Escape` on `MainDisplayPage` does NOT open Settings, and `Escape` on `PinGatePage`/`SettingsMenuPage` pops back; Android TV unchanged.
-  - `PG-1` / `PG-2`: Isolate `flutterfire configure` into non-blocking `TASK-001b` `[INTERACTIVE AUTH]`; add pure-Dart `tools/serve_web_subpath.dart` in `TASK-010` for 1-command local GitHub Pages simulation.
-- **Next Action / Pending:**
-  - Start a **new chat session** and invoke `/to-code @docs/plan/flutter-web-pwa-plan.md` (interactive, recommended) or `/to-code auto @docs/plan/flutter-web-pwa-plan.md`, beginning with `STEP-0` baseline capture (`VO-003`) and `TASK-001`.
-  - Remember `TASK-001b` (`flutterfire configure --project=mqotulkhoir7 --platforms=android,web`) requires interactive Firebase CLI auth before `VERIFY-P4`.
+  - See KB Dead-Ends #8–#11 (`ScreenUtilInit` ignoring parent `MediaQuery` + Cubit creation inside `ScreenUtilInit.builder`, `skipWaiting()`/`clients.claim()` in `web/sw.js`, and `PinInputWidget` duplicate controller notifications on Web).
+- **Updated Files (High-Level Uncommitted Scope):**
+  - Core/Bootstrap/Domain/Data: `lib/bootstrap/*`, `lib/core/platform/*`, `lib/core/theme/islamic_typography.dart`, `lib/domain/{errors,services}/*`, `lib/data/{datasources/database_helper.dart,services/*}`, `lib/firebase_options.dart`, `lib/main.dart`
+  - Presentation & Web Host: `lib/presentation/{cubits/display_state,cubits/slideshow_section,pages/*,widgets/*}`, `web/*`, `tools/serve_web_subpath.dart`, `pubspec.yaml`, `pubspec.lock`, `firebase.json`
+  - Out-of-Spec Local Files (stage separately if kept): `android/*` (AGP `9.3.1` / Gradle `9.5.0` / Kotlin `2.4.20`; exclude `android/build/reports/problems/problems-report.html`)
+  - Tests & Docs: `test/{analysis,bootstrap,core,data,presentation}/*`, `test/{widget_test,preview_test}.dart`, `docs/{ARCHITECTURE,DEVELOPMENT_WORKFLOW}.md`, `docs/adr/0003..0005`, `docs/how-to/flutter-web-pwa-guide.md`, `docs/reviews/flutter-web-pwa-review.md`, `docs/plan/flutter-web-pwa-plan.md`
+- **Decisions Made (Key Outcomes):**
+  - Retained `islamic_typography.dart` bundled `Poppins` (`fontFamily: 'Poppins'`) over `GoogleFonts.poppins()` to eliminate offline `FontLoader` widget-test races (non-blocking staging item).
+  - Non-blocking `LOW` polish leftovers logged in `docs/reviews/flutter-web-pwa-review.md` §10.2: #6 rapid overlapping `enable→disable→enable` wake-lock epoch guard, and #9 rollback cleanup if `repo.save()` throws after `importImage()`.
+- **Next Action / Pending (Working Tree Cleanly Uncommitted per `GEMINI.md`):**
+  - Stage and commit Web PWA files selectively (`git add <specific-files>`) with user approval, keeping `android/*` separate and omitting `android/build/reports/problems/problems-report.html`.
+  - Run one quick manual browser smoke check via `dart run tools/serve_web_subpath.dart` (DevTools **Offline** hard-reload on `mkt-pwa-v1.4.4+15-r4`, live slideshow image picker upload, and pre-gesture audio alarm).
+  - Copy `build/web/` contents cleanly into `GulajavaMinistudio/miqotul-khoir-tv-masjid-web` (`--base-href "/miqotul-khoir-tv-masjid-web/"`) preserving `.git/`, `.nojekyll`, `README.md`, `CNAME`, and push to publish.
 
-<!-- checkpoint-tail: Flutter Web Offline-First PWA Phase 0-2 COMPLETE — Spec v1.4.0 (100/100) and Plan v1.2.0 (100/100, 21 vertical tasks, 0 XL) locked for GitHub Pages subpath /miqotul-khoir-tv-masjid-web/ with zero production code touched. Start a new session with /to-code @docs/plan/flutter-web-pwa-plan.md starting at STEP-0. -->
+<!-- checkpoint-tail: Flutter Web Offline-First PWA COMPLETE (Phases 1-4, Iteration 2 GO, 626/626 tests, 0 errors, How-To Guide docs/how-to/flutter-web-pwa-guide.md). Old checkpoints compacted; uncommitted changes ready for selective git staging, quick manual offline smoke check on sw.js -r4, and copy of build/web/ to GulajavaMinistudio/miqotul-khoir-tv-masjid-web. -->
 
 ---

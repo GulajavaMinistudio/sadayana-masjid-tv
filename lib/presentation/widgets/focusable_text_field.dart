@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -26,6 +27,7 @@ class FocusableTextField extends StatefulWidget {
   final Function(String)? onChanged;
   final Function(String)? onSubmitted;
   final TextInputType keyboardType;
+  final bool? isWebOverride;
 
   const FocusableTextField({
     super.key,
@@ -38,6 +40,7 @@ class FocusableTextField extends StatefulWidget {
     this.onChanged,
     this.onSubmitted,
     this.keyboardType = TextInputType.text,
+    @visibleForTesting this.isWebOverride,
   });
 
   @override
@@ -73,8 +76,10 @@ class _FocusableTextFieldState extends State<FocusableTextField> {
           }
         });
       } else {
-        if (mounted) {
-          // Kembalikan fokus ke container agar D-Pad kembali bisa navigasi antar field
+        final isWeb = widget.isWebOverride ?? kIsWeb;
+        if (mounted && !isWeb) {
+          // Pada Android TV, kembalikan fokus ke container agar D-Pad kembali bisa navigasi.
+          // Pada Web, biarkan fokus berpindah bebas ke widget/field lain yang diklik user.
           _containerFocusNode.requestFocus();
         }
       }

@@ -1,7 +1,9 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 
+import '../../core/platform/fullscreen_service.dart';
 import '../../core/theme/islamic_colors.dart';
 import '../../core/theme/islamic_typography.dart';
 import 'glassmorphism_card.dart';
@@ -14,6 +16,7 @@ class HeaderWidget extends StatefulWidget {
   final String hijriDate;
   final DateTime currentTime;
   final bool isSettingsVisible;
+  final bool? isFullscreenSupportedOverride;
 
   const HeaderWidget({
     super.key,
@@ -22,6 +25,7 @@ class HeaderWidget extends StatefulWidget {
     required this.hijriDate,
     required this.currentTime,
     this.isSettingsVisible = false,
+    @visibleForTesting this.isFullscreenSupportedOverride,
   });
 
   @override
@@ -31,11 +35,25 @@ class HeaderWidget extends StatefulWidget {
 class _HeaderWidgetState extends State<HeaderWidget> {
   String _masehiDate = '';
   int _cachedDay = -1;
+  late final FullscreenService _fullscreenService;
+  bool _platformServiceBound = false;
 
   @override
   void initState() {
     super.initState();
     _updateDateIfNeeded();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_platformServiceBound) return;
+    _platformServiceBound = true;
+    try {
+      _fullscreenService = context.read<FullscreenService>();
+    } on ProviderNotFoundException {
+      _fullscreenService = createFullscreenService();
+    }
   }
 
   @override
@@ -58,12 +76,21 @@ class _HeaderWidgetState extends State<HeaderWidget> {
 
   @override
   Widget build(BuildContext context) {
-    // Animated right padding: reserves space when settings icon is visible,
-    // fills in when icon is hidden — smooth slide transition.
+    final hasFullscreenButton =
+        widget.isFullscreenSupportedOverride ?? _fullscreenService.isSupported;
+    // Reserve 188.w when both fullscreen + settings circle buttons are overlaid
+    // (16.w right + 72.w settings + 12.w gap + 72.w fullscreen + 16.w margin),
+    // vs 100.w for the single settings button on Android TV.
+    final visibleRightPadding = hasFullscreenButton ? 188.w : 100.w;
+
+    // Animated right padding: reserves space when overlay controls are visible,
+    // fills in when controls are hidden — smooth slide transition.
     return AnimatedPadding(
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeInOut,
-      padding: EdgeInsets.only(right: widget.isSettingsVisible ? 100.w : 0),
+      padding: EdgeInsets.only(
+        right: widget.isSettingsVisible ? visibleRightPadding : 0,
+      ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.center,

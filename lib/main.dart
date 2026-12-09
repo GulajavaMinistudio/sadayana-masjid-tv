@@ -1,18 +1,15 @@
-import 'dart:ui';
+import 'dart:async';
 
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'dart:io';
-import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_analytics/firebase_analytics.dart';
-import 'firebase_options.dart';
+import 'package:material_ui/material_ui.dart';
 
+import 'bootstrap/platform_bootstrap.dart';
+import 'core/platform/audio_unlock_controller.dart';
+import 'core/platform/fullscreen_service.dart';
+import 'core/platform/screen_wake_lock_service.dart';
 import 'core/theme/islamic_theme.dart';
 import 'data/datasources/city_local_data_source.dart';
 import 'data/datasources/database_helper.dart';
@@ -28,7 +25,8 @@ import 'data/repositories/settings_repository_impl.dart';
 import 'data/repositories/slideshow_image_repository_impl.dart';
 import 'data/repositories/wisdom_quote_repository_impl.dart';
 import 'data/services/audio_alert_service_impl.dart';
-import 'data/services/slideshow_file_storage_service_impl.dart';
+import 'data/services/error_reporting_service_factory.dart';
+import 'data/services/slideshow_file_storage_service_factory.dart';
 import 'domain/repositories/city_repository.dart';
 import 'domain/repositories/imam_repository.dart';
 import 'domain/repositories/imam_schedule_repository.dart';
@@ -42,6 +40,8 @@ import 'presentation/cubits/display_state/display_state_cubit.dart';
 import 'presentation/cubits/prayer_time/prayer_time_cubit.dart';
 import 'presentation/cubits/settings/settings_cubit.dart';
 import 'presentation/pages/splash_page.dart';
+import 'presentation/widgets/web_portrait_guidance_overlay.dart';
+import 'presentation/widgets/web_viewport_frame.dart';
 
 /// Entry point aplikasi Miqotul Khoir TV.
 ///
@@ -57,173 +57,201 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   // Nonaktifkan runtime fetching Google Fonts — app ini 100% offline (REQ-offline).
-  // Font Poppins sudah di-bundle via pubspec.yaml (assets/fonts/).
-  // Tanpa ini, google_fonts mencoba download dari fonts.gstatic.com → crash di device tanpa internet.
   GoogleFonts.config.allowRuntimeFetching = false;
-
-  // Init SQLite FFI khusus untuk Windows/Desktop environment
-  // Di Android real device ini tidak diperlukan, tapi app ini target Windows juga
-  if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-    sqfliteFfiInit();
-    databaseFactory = databaseFactoryFfi;
-  }
 
   // Init locale untuk intl package (DateFormat dengan 'id_ID')
   await initializeDateFormatting('id_ID', null);
 
-  // Init DatabaseHelper singleton
-  // Memastikan database siap sebelum app jalan (opsional, tapi good practice)
-  await DatabaseHelper().database;
+  final bootstrap = createPlatformBootstrap();
+  final bootstrapContext = await bootstrap.initialize();
 
-  // Lock orientasi ke landscape — Android TV requirement
-  await SystemChrome.setPreferredOrientations([
-    DeviceOrientation.landscapeLeft,
-    DeviceOrientation.landscapeRight,
-  ]);
+  runApp(MiqotulKhoirApp(bootstrapContext: bootstrapContext));
 
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-
-  FlutterError.onError = (errorDetails) {
-    FirebaseCrashlytics.instance.recordFlutterFatalError(errorDetails);
-  };
-  // Pass all uncaught asynchronous errors that aren't handled by the Flutter framework to Crashlytics
-  PlatformDispatcher.instance.onError = (error, stack) {
-    FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-    return true;
-  };
-
-  runApp(const MiqotulKhoirApp());
-
-  // logAppOpen dipanggil SETELAH frame pertama dirender (non-blocking).
-  // Mencegah ANR "No focused window" akibat analytics call memblokir startup.
-  // Parameter 'version' dan 'build' dihapus — Firebase Analytics sudah
-  // mencatat app_version otomatis dari versionName di pubspec.yaml.
+  // logAppOpen / Web Analytics dipanggil SETELAH frame pertama dirender (non-blocking).
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    FirebaseAnalytics.instance.logAppOpen(
-      parameters: {'platform': Platform.operatingSystem},
-    );
+    unawaited(bootstrap.startTelemetry(bootstrapContext));
   });
 }
 
 /// Root widget aplikasi.
 ///
-/// Menggunakan [ScreenUtilInit] sebagai wrapper terluar untuk memastikan
-/// semua `.sp`, `.w`, `.h`, `.r` extensions tersedia di seluruh widget tree.
-class MiqotulKhoirApp extends StatelessWidget {
-  const MiqotulKhoirApp({super.key});
+/// Mengelola lifecycle repositori, service platform, dan 3 global Cubit pada
+/// [State] agar resize viewport atau toggle Fullscreen di Web (`ScreenUtilInit`
+/// `didChangeMetrics`) tidak memicu kebocoran Cubit, Timer, atau AudioPlayer.
+class MiqotulKhoirApp extends StatefulWidget {
+  final PlatformBootstrapContext? bootstrapContext;
+
+  const MiqotulKhoirApp({super.key, this.bootstrapContext});
 
   @override
-  Widget build(BuildContext context) {
-    // Setup repositories
+  State<MiqotulKhoirApp> createState() => _MiqotulKhoirAppState();
+}
+
+class _MiqotulKhoirAppState extends State<MiqotulKhoirApp> {
+  late final SettingsRepository _settingsRepository;
+  late final CityRepository _cityRepository;
+  late final WisdomQuoteRepository _wisdomQuoteRepository;
+  late final SlideshowImageRepository _slideshowImageRepository;
+  late final SlideshowFileStorageService _slideshowFileStorageService;
+  late final ImamRepository _imamRepository;
+  late final ImamScheduleRepository _imamScheduleRepository;
+
+  late final ScreenWakeLockService _wakeLockService;
+  late final FullscreenService _fullscreenService;
+  late final AudioUnlockController _audioUnlockController;
+  late final bool _ownsAudioUnlockController;
+
+  late final PrayerTimeCubit _prayerTimeCubit;
+  late final DisplayStateCubit _displayStateCubit;
+  late final SettingsCubit _settingsCubit;
+
+  @override
+  void initState() {
+    super.initState();
+
     final dbHelper = DatabaseHelper();
 
     final settingsDataSource = SettingsLocalDataSource(dbHelper);
     final cityDataSource = CityLocalDataSource(dbHelper);
 
-    final settingsRepository = SettingsRepositoryImpl(settingsDataSource);
-    final cityRepository = CityRepositoryImpl(cityDataSource);
+    _settingsRepository = SettingsRepositoryImpl(settingsDataSource);
+    _cityRepository = CityRepositoryImpl(cityDataSource);
 
     // TASK-057: Instansiasi WisdomQuoteRepository (baca dari JSON asset)
     final wisdomDataSource = WisdomQuoteLocalDataSource();
-    final wisdomQuoteRepository = WisdomQuoteRepositoryImpl(wisdomDataSource);
+    _wisdomQuoteRepository = WisdomQuoteRepositoryImpl(wisdomDataSource);
 
     // TASK-044: Instansiasi SlideshowImageRepository dan SlideshowFileStorageService
     final slideshowDataSource = SlideshowImageLocalDataSource(dbHelper);
-    final slideshowImageRepository = SlideshowImageRepositoryImpl(
+    _slideshowImageRepository = SlideshowImageRepositoryImpl(
       slideshowDataSource,
     );
-    final slideshowFileStorageService = SlideshowFileStorageServiceImpl();
+    _slideshowFileStorageService = createSlideshowFileStorageService(dbHelper);
 
     // TASK-041: Instansiasi ImamRepository dan ImamScheduleRepository
     final imamScheduleDataSource = ImamScheduleLocalDataSource(dbHelper);
-    final imamRepository = ImamRepositoryImpl(ImanLocalDataSource(dbHelper));
-    final imamScheduleRepository = ImamScheduleRepositoryImpl(
+    _imamRepository = ImamRepositoryImpl(ImanLocalDataSource(dbHelper));
+    _imamScheduleRepository = ImamScheduleRepositoryImpl(
       imamScheduleDataSource,
     );
 
-    // TASK-030: Wrap MaterialApp dengan ScreenUtilInit
-    return ScreenUtilInit(
-      // Design baseline: 1920×1080 (REQ-002)
-      designSize: const Size(1920, 1080),
-      // Adaptasi minimum text size otomatis
-      minTextAdapt: true,
-      // Tidak perlu split screen mode untuk TV
-      splitScreenMode: false,
-      builder: (context, child) {
-        return MultiRepositoryProvider(
+    _wakeLockService =
+        widget.bootstrapContext?.wakeLockService ??
+        createScreenWakeLockService();
+    _fullscreenService =
+        widget.bootstrapContext?.fullscreenService ?? createFullscreenService();
+    _ownsAudioUnlockController =
+        widget.bootstrapContext?.audioUnlockController == null;
+    _audioUnlockController =
+        widget.bootstrapContext?.audioUnlockController ??
+        createAudioUnlockController();
+
+    // Use Cases — bergantung pada SettingsRepository
+    final calculateUseCase = CalculatePrayerTimesUseCase(_settingsRepository);
+    final evaluateUseCase = EvaluateDisplayStateUseCase();
+
+    // Cubit instances — dibuat sekali di initState(), ditutup di dispose()
+    _prayerTimeCubit = PrayerTimeCubit(calculateUseCase);
+    final errorReporter =
+        widget.bootstrapContext?.errorReporter ?? createErrorReportingService();
+    final audioAlertService = AudioAlertServiceImpl(
+      errorReporter: errorReporter,
+      onAutoplayBlocked: _audioUnlockController.markBlockedByAutoplay,
+    );
+    _displayStateCubit = DisplayStateCubit(
+      evaluateUseCase: evaluateUseCase,
+      prayerTimeCubit: _prayerTimeCubit,
+      settingsRepository: _settingsRepository,
+      // TASK-059: Inject WisdomQuoteRepository ke DisplayStateCubit
+      wisdomQuoteRepository: _wisdomQuoteRepository,
+      // TASK-045: Inject SlideshowImageRepository ke DisplayStateCubit
+      slideshowImageRepository: _slideshowImageRepository,
+      audioAlertService: audioAlertService,
+      // TASK-042: Inject ImamScheduleRepository ke DisplayStateCubit
+      imamScheduleRepository: _imamScheduleRepository,
+    );
+    _settingsCubit = SettingsCubit(
+      settingsRepository: _settingsRepository,
+      prayerTimeCubit: _prayerTimeCubit,
+      displayStateCubit: _displayStateCubit,
+    );
+  }
+
+  @override
+  void dispose() {
+    unawaited(_settingsCubit.close());
+    unawaited(_displayStateCubit.close());
+    unawaited(_prayerTimeCubit.close());
+    if (_ownsAudioUnlockController) {
+      _audioUnlockController.dispose();
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // TASK-030: Wrap tree dengan WebViewportFrame (16:9), letakkan providers
+    // di luar ScreenUtilInit agar resize / Fullscreen tidak membuat ulang Cubit.
+    return WebViewportFrame(
+      child: MultiRepositoryProvider(
+        providers: [
+          RepositoryProvider<SettingsRepository>.value(
+            value: _settingsRepository,
+          ),
+          RepositoryProvider<CityRepository>.value(value: _cityRepository),
+          RepositoryProvider<WisdomQuoteRepository>.value(
+            value: _wisdomQuoteRepository,
+          ),
+          RepositoryProvider<SlideshowImageRepository>.value(
+            value: _slideshowImageRepository,
+          ),
+          RepositoryProvider<SlideshowFileStorageService>.value(
+            value: _slideshowFileStorageService,
+          ),
+          RepositoryProvider<ImamRepository>.value(value: _imamRepository),
+          RepositoryProvider<ImamScheduleRepository>.value(
+            value: _imamScheduleRepository,
+          ),
+          RepositoryProvider<ScreenWakeLockService>.value(
+            value: _wakeLockService,
+          ),
+          RepositoryProvider<FullscreenService>.value(
+            value: _fullscreenService,
+          ),
+          RepositoryProvider<AudioUnlockController>.value(
+            value: _audioUnlockController,
+          ),
+        ],
+        child: MultiBlocProvider(
           providers: [
-            RepositoryProvider<SettingsRepository>.value(
-              value: settingsRepository,
-            ),
-            RepositoryProvider<CityRepository>.value(value: cityRepository),
-            // TASK-058: Provide WisdomQuoteRepository ke widget tree
-            RepositoryProvider<WisdomQuoteRepository>.value(
-              value: wisdomQuoteRepository,
-            ),
-            // TASK-044: Provide SlideshowImageRepository dan SlideshowFileStorageService
-            RepositoryProvider<SlideshowImageRepository>.value(
-              value: slideshowImageRepository,
-            ),
-            RepositoryProvider<SlideshowFileStorageService>.value(
-              value: slideshowFileStorageService,
-            ),
-            // TASK-041: Provide ImamRepository dan ImamScheduleRepository
-            RepositoryProvider<ImamRepository>.value(value: imamRepository),
-            RepositoryProvider<ImamScheduleRepository>.value(
-              value: imamScheduleRepository,
-            ),
+            BlocProvider<PrayerTimeCubit>.value(value: _prayerTimeCubit),
+            BlocProvider<DisplayStateCubit>.value(value: _displayStateCubit),
+            BlocProvider<SettingsCubit>.value(value: _settingsCubit),
           ],
-          child: Builder(
-            builder: (context) {
-              // Use Cases — bergantung pada SettingsRepository
-              final calculateUseCase = CalculatePrayerTimesUseCase(
-                context.read<SettingsRepository>(),
-              );
-              final evaluateUseCase = EvaluateDisplayStateUseCase();
-
-              // Cubit instances — dibuat sekali, dikelola di sini
-              final prayerTimeCubit = PrayerTimeCubit(calculateUseCase);
-              final audioAlertService = AudioAlertServiceImpl();
-              final displayStateCubit = DisplayStateCubit(
-                evaluateUseCase: evaluateUseCase,
-                prayerTimeCubit: prayerTimeCubit,
-                settingsRepository: context.read<SettingsRepository>(),
-                // TASK-059: Inject WisdomQuoteRepository ke DisplayStateCubit
-                wisdomQuoteRepository: context.read<WisdomQuoteRepository>(),
-                // TASK-045: Inject SlideshowImageRepository ke DisplayStateCubit
-                slideshowImageRepository: context
-                    .read<SlideshowImageRepository>(),
-                audioAlertService: audioAlertService,
-                // TASK-042: Inject ImamScheduleRepository ke DisplayStateCubit
-                imamScheduleRepository: context.read<ImamScheduleRepository>(),
-              );
-              final settingsCubit = SettingsCubit(
-                settingsRepository: context.read<SettingsRepository>(),
-                prayerTimeCubit: prayerTimeCubit,
-                displayStateCubit: displayStateCubit,
-              );
-
-              return MultiBlocProvider(
-                providers: [
-                  BlocProvider<PrayerTimeCubit>.value(value: prayerTimeCubit),
-                  BlocProvider<DisplayStateCubit>.value(
-                    value: displayStateCubit,
-                  ),
-                  BlocProvider<SettingsCubit>.value(value: settingsCubit),
-                ],
-                child: MaterialApp(
-                  title: 'Miqotul Khoir TV',
-                  debugShowCheckedModeBanner: false,
-                  // TASK-031: Gunakan Islamic Glassmorphism dark theme
-                  theme: IslamicTheme.darkTheme(),
-                  // Route awal ke SplashPage untuk check first-run
-                  home: const SplashPage(),
+          child: ScreenUtilInit(
+            // Design baseline: 1920×1080 (REQ-002)
+            designSize: const Size(1920, 1080),
+            // Adaptasi minimum text size otomatis
+            minTextAdapt: true,
+            // Tidak perlu split screen mode untuk TV
+            splitScreenMode: false,
+            builder: (context, child) {
+              WebViewportFrame.syncScreenUtil(context);
+              return MaterialApp(
+                title: 'Miqotul Khoir TV',
+                debugShowCheckedModeBanner: false,
+                // TASK-031: Gunakan Islamic Glassmorphism dark theme
+                theme: IslamicTheme.darkTheme(),
+                builder: (context, child) => WebPortraitGuidanceOverlay(
+                  child: child ?? const SizedBox.shrink(),
                 ),
+                // Route awal ke SplashPage untuk check first-run
+                home: const SplashPage(),
               );
             },
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

@@ -384,6 +384,67 @@ adb devices
 flutter devices
 ```
 
+## Web PWA Local Build & Release (§4.5)
+
+The Web PWA target compiles locally as a self-contained CanvasKit JS bundle (offline-first, zero GitHub Actions CI) for manual deployment to `https://github.com/GulajavaMinistudio/miqotul-khoir-tv-masjid-web` (`https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/`). For the full step-by-step operator guide and troubleshooting notes, see [Web PWA How-To Guide](how-to/flutter-web-pwa-guide.md).
+
+### 1. Pre-Release Checks & Optional Quick Debug Preview
+
+```bash
+# Run quality gates and architecture purity checks
+dart analyze
+flutter test --reporter=expanded
+dart format --output=none --set-exit-if-changed lib test
+
+# Optional fast UI check during development (debug mode at '/', without sw.js)
+flutter devices
+flutter run -d chrome   # or: flutter run -d edge
+```
+
+### 2. Firebase Web Config & SQLite WASM Worker Sync (When Needed)
+
+```bash
+# Adds DefaultFirebaseOptions.web while keeping DefaultFirebaseOptions.android byte-identical
+flutterfire configure --project=mqotulkhoir7 --platforms=android,web --yes
+
+# Regenerates web/sqlite3.wasm and web/sqflite_sw.js when sqflite_common_ffi_web updates
+dart run sqflite_common_ffi_web:setup
+```
+
+### 3. Bump Service Worker Cache Version & Build Release Bundle
+
+Before building a new release, increment `CACHE_VERSION` on line 1 of `web/sw.js` (e.g., `'mkt-pwa-v1.4.4+15-r5'`) and confirm any new bundled assets are listed in `CORE_PRECACHE_URLS`. Then run:
+
+```bash
+flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"
+```
+
+Verify `build/web/` contains `index.html`, `manifest.json`, `sw.js`, `.nojekyll`, `flutter_bootstrap.js`, `main.dart.js`, `sqlite3.wasm`, `sqflite_sw.js`, `canvaskit/`, `icons/`, and `assets/`.
+
+### 4. Local Subpath Preview & Offline Verification (Zero `COOP`/`COEP`)
+
+```bash
+dart run tools/serve_web_subpath.dart
+# Open http://localhost:8080/miqotul-khoir-tv-masjid-web/ (or pass a custom port, e.g. 8089)
+```
+
+To verify offline mode (`VO-002`): open DevTools -> **Application -> Service Workers** (confirm `./sw.js` is `activated`), toggle **Network -> Offline**, and hard-reload — the app must boot cleanly from Cache Storage and IndexedDB.
+
+### 5. Clean Copy to `GulajavaMinistudio/miqotul-khoir-tv-masjid-web`
+
+1. Open your local clone of `GulajavaMinistudio/miqotul-khoir-tv-masjid-web`.
+2. Delete stale build files in root **while preserving** `.git/`, `.nojekyll`, `README.md` (if present), and `CNAME` (if configured).
+3. Copy the full contents of `build/web/` into the repository root.
+4. Commit and push to the Pages publishing branch (`main`).
+
+### 6. Unattended Kiosk Launch (Mosque Mini-PC / Raspberry Pi)
+
+```bash
+chromium --kiosk --autoplay-policy=no-user-gesture-required https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/
+```
+
+Eliminates first-gesture audio autoplay blocks on unattended power reboots so Pre-Adzan and Pre-Iqomah alerts play automatically.
+
 ## Continuous Integration
 
 > [!WARNING]
@@ -456,6 +517,7 @@ Focus(
 - [Architecture Map](ARCHITECTURE.md) - Peta arsitektur kanonik, seams, quality ratchet, dan perintah verifikasi
 - [Architecture Patterns](ARCHITECTURE_PATTERNS.md) - State machine, offline-first, prayer calculation patterns
 - [Domain Glossary](../CONTEXT.md) - Ubiquitous language dan aturan terminologi
+- [Web PWA How-To Guide](how-to/flutter-web-pwa-guide.md) - Step-by-step build, subpath preview, GitHub Pages deploy & troubleshooting guide
 - [Testing Guide](TESTING_GUIDE.md) - Comprehensive testing strategies
 - [UI/UX Guide](UI_UX_GUIDE.md) - Android TV design guidelines and D-Pad navigation
 - [Execution Workflow](EXECUTION_WORKFLOW.md) - Phased execution with checkpoint gates

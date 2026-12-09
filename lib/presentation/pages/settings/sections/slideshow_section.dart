@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -16,6 +14,7 @@ import '../../../cubits/slideshow_section/slideshow_section_state.dart';
 import '../../../cubits/display_state/display_state_cubit.dart';
 import '../../../widgets/dpad_stepper.dart';
 import '../../../widgets/focusable_widget.dart';
+import '../../../widgets/stored_slideshow_image.dart';
 import '../../slideshow_preview_page.dart';
 
 /// Section pengaturan Slideshow Pengumuman Masjid.
@@ -621,11 +620,11 @@ class _SlotCard extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: isOccupied
-          ? Image.file(
-              File(image!.storedPath),
+          ? StoredSlideshowImage(
+              storedPath: image!.storedPath,
               fit: BoxFit.contain,
               alignment: Alignment.center,
-              errorBuilder: (_, _, _) => Center(
+              errorBuilder: (_) => Center(
                 child: Icon(
                   Icons.broken_image_outlined,
                   color: IslamicColors.textSecondary,

@@ -6,9 +6,12 @@ import '../../../../core/theme/islamic_typography.dart';
 import '../../../cubits/setup_wizard/setup_wizard_cubit.dart';
 import '../../../widgets/focusable_widget.dart';
 import '../../../widgets/glassmorphism_card.dart';
+import '../../../widgets/web_storage_notice.dart';
 
 class WelcomeStep extends StatelessWidget {
-  const WelcomeStep({super.key});
+  final bool? isWebOverride;
+
+  const WelcomeStep({super.key, @visibleForTesting this.isWebOverride});
 
   @override
   Widget build(BuildContext context) {
@@ -100,6 +103,11 @@ class WelcomeStep extends StatelessWidget {
                         ),
                       );
                     },
+                  ),
+                  SizedBox(height: 32.h),
+                  WebStorageNotice(
+                    isWebOverride: isWebOverride,
+                    maxWidth: 720.w,
                   ),
                 ],
               ),

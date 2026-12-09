@@ -119,19 +119,20 @@ class SlideshowSectionCubit extends Cubit<SlideshowSectionState> {
     if (isClosed) return;
     emit(state.copyWith(isBusy: true, clearError: true));
     try {
-      // Hapus file internal lama jika ada
+      // Validasi & impor file baru terlebih dahulu sebelum menghapus gambar lama
+      // agar upload gagal (> 5 MB / format invalid) tidak merusak slot aktif.
       final existingImage = await _imageRepository.getBySlot(slotIndex);
-      if (existingImage != null) {
-        await _storageService.deleteStoredImage(existingImage.storedPath);
-      }
-
-      // Impor file baru lalu simpan metadata
       final newImage = await _storageService.importImage(
         slotIndex: slotIndex,
         originalFileName: bytes.fileName,
         bytes: bytes.data,
       );
       await _imageRepository.save(newImage);
+
+      if (existingImage != null &&
+          existingImage.storedPath != newImage.storedPath) {
+        await _storageService.deleteStoredImage(existingImage.storedPath);
+      }
       await _reloadImages();
       _displayStateCubit?.onSettingsChanged();
     } catch (e) {

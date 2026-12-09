@@ -17,10 +17,7 @@ import 'package:flutter/foundation.dart'
 class DefaultFirebaseOptions {
   static FirebaseOptions get currentPlatform {
     if (kIsWeb) {
-      throw UnsupportedError(
-        'DefaultFirebaseOptions have not been configured for web - '
-        'you can reconfigure this by running the FlutterFire CLI again.',
-      );
+      return web;
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
@@ -59,5 +56,13 @@ class DefaultFirebaseOptions {
     projectId: 'mqotulkhoir7',
     storageBucket: 'mqotulkhoir7.firebasestorage.app',
   );
-
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: 'AIzaSyDP5ffc3w23yVr52gJ7DilipE3gGbLHyGk',
+    appId: '1:592645241994:web:21caa69798ee8bd9454173',
+    messagingSenderId: '592645241994',
+    projectId: 'mqotulkhoir7',
+    authDomain: 'mqotulkhoir7.firebaseapp.com',
+    storageBucket: 'mqotulkhoir7.firebasestorage.app',
+    measurementId: 'G-FD4QNM8YXS',
+  );
 }

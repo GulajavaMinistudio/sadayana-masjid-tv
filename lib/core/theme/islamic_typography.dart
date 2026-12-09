@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import 'islamic_colors.dart';
 
@@ -8,7 +7,8 @@ import 'islamic_colors.dart';
 ///
 /// Semua font sizes menggunakan `.sp` dari ScreenUtil (CON-001).
 /// Setiap method menerima optional `color` dan `fontWeight` override (TASK-020).
-/// Font family: Poppins via GoogleFonts (REQ-006).
+/// Font family: bundled Poppins (`assets/fonts/Poppins-*.ttf` via pubspec.yaml)
+/// agar 100% offline dan bebas race `FontLoader` saat pengujian (REQ-006).
 ///
 /// Ref: Plan 03 TASK-012 s.d. TASK-020
 class IslamicTypography {
@@ -24,7 +24,8 @@ class IslamicTypography {
   /// Style untuk clock display utama dan angka besar.
   /// fontSize: 72.sp, fontWeight: w700
   static TextStyle display({Color? color, FontWeight? fontWeight}) {
-    return GoogleFonts.poppins(
+    return TextStyle(
+      fontFamily: 'Poppins',
       fontSize: 72.sp,
       fontWeight: fontWeight ?? FontWeight.w700,
       color: color ?? IslamicColors.textPrimary,
@@ -39,7 +40,8 @@ class IslamicTypography {
   /// Style untuk judul section utama.
   /// fontSize: 48.sp, fontWeight: w600
   static TextStyle heading({Color? color, FontWeight? fontWeight}) {
-    return GoogleFonts.poppins(
+    return TextStyle(
+      fontFamily: 'Poppins',
       fontSize: 48.sp,
       fontWeight: fontWeight ?? FontWeight.w600,
       color: color ?? IslamicColors.textPrimary,
@@ -54,7 +56,8 @@ class IslamicTypography {
   /// Style untuk judul card dan panel.
   /// fontSize: 36.sp, fontWeight: w600
   static TextStyle title({Color? color, FontWeight? fontWeight}) {
-    return GoogleFonts.poppins(
+    return TextStyle(
+      fontFamily: 'Poppins',
       fontSize: 36.sp,
       fontWeight: fontWeight ?? FontWeight.w600,
       color: color ?? IslamicColors.textPrimary,
@@ -69,7 +72,8 @@ class IslamicTypography {
   /// Style untuk sub-judul dan secondary headings.
   /// fontSize: 28.sp, fontWeight: w500
   static TextStyle subtitle({Color? color, FontWeight? fontWeight}) {
-    return GoogleFonts.poppins(
+    return TextStyle(
+      fontFamily: 'Poppins',
       fontSize: 28.sp,
       fontWeight: fontWeight ?? FontWeight.w500,
       color: color ?? IslamicColors.textPrimary,
@@ -84,7 +88,8 @@ class IslamicTypography {
   /// Style untuk teks konten utama.
   /// fontSize: 24.sp, fontWeight: w400
   static TextStyle body({Color? color, FontWeight? fontWeight}) {
-    return GoogleFonts.poppins(
+    return TextStyle(
+      fontFamily: 'Poppins',
       fontSize: 24.sp,
       fontWeight: fontWeight ?? FontWeight.w400,
       color: color ?? IslamicColors.textPrimary,
@@ -99,7 +104,8 @@ class IslamicTypography {
   /// Style untuk label kecil dan metadata.
   /// fontSize: 20.sp, fontWeight: w400, color: textSecondary
   static TextStyle caption({Color? color, FontWeight? fontWeight}) {
-    return GoogleFonts.poppins(
+    return TextStyle(
+      fontFamily: 'Poppins',
       fontSize: 20.sp,
       fontWeight: fontWeight ?? FontWeight.w400,
       color: color ?? IslamicColors.textSecondary,
@@ -114,7 +120,8 @@ class IslamicTypography {
   /// Style untuk label uppercase, kategori, dan overline text.
   /// fontSize: 16.sp, fontWeight: w500, letterSpacing: 2.sp
   static TextStyle overline({Color? color, FontWeight? fontWeight}) {
-    return GoogleFonts.poppins(
+    return TextStyle(
+      fontFamily: 'Poppins',
       fontSize: 16.sp,
       fontWeight: fontWeight ?? FontWeight.w500,
       color: color ?? IslamicColors.textMuted,

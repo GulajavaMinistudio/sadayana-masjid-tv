@@ -1,9 +1,38 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:miqotul_khoir_tv/domain/errors/web_storage_unavailable_exception.dart';
 import 'package:path/path.dart';
 import 'package:sqflite/sqflite.dart';
+
+typedef DatabaseOpener =
+    Future<Database> Function(
+      String path, {
+      int? version,
+      OnDatabaseConfigureFn? onConfigure,
+      OnDatabaseCreateFn? onCreate,
+      OnDatabaseVersionChangeFn? onUpgrade,
+    });
+
+/// Immutable value object separating IO filesystem DB paths from Web DB names.
+class DatabaseOpenConfig {
+  final String path;
+  final bool isWeb;
+
+  const DatabaseOpenConfig._({required this.path, required this.isWeb});
+
+  factory DatabaseOpenConfig.io(String dbDirectory, String databaseName) {
+    return DatabaseOpenConfig._(
+      path: join(dbDirectory, databaseName),
+      isWeb: false,
+    );
+  }
+
+  factory DatabaseOpenConfig.web(String databaseName) {
+    return DatabaseOpenConfig._(path: databaseName, isWeb: true);
+  }
+}
 
 /// Singleton class yang mengelola lifecycle database SQLite.
 ///
@@ -20,7 +49,7 @@ class DatabaseHelper {
   static const String _databaseName = 'miqotul_khoir.db';
 
   /// Versi database saat ini. Increment untuk setiap schema change.
-  static const int _databaseVersion = 11;
+  static const int _databaseVersion = 12;
 
   // ---------------------------------------------------------------------------
   // Singleton
@@ -28,41 +57,72 @@ class DatabaseHelper {
 
   static DatabaseHelper? _instance;
   static Database? _database;
+  Future<Database>? _initFuture;
+  bool? _isWebOverride;
+  DatabaseOpener? _openDatabaseOverride;
 
   /// Factory constructor yang mengembalikan singleton instance.
   factory DatabaseHelper() => _instance ??= DatabaseHelper._internal();
 
   DatabaseHelper._internal();
 
+  bool get _isWebPlatform => _isWebOverride ?? kIsWeb;
+
   // ---------------------------------------------------------------------------
   // Database Access
   // ---------------------------------------------------------------------------
 
-  /// Lazy-initialized database getter.
+  /// Lazy-initialized database getter dengan concurrent-open guard.
   ///
   /// Membuka database jika belum ada, atau mengembalikan instance
-  /// yang sudah ada.
+  /// yang sudah ada. Panggilan paralel saat startup berbagi future yang sama.
   Future<Database> get database async {
-    _database ??= await _initDatabase();
-    return _database!;
+    if (_database != null) {
+      return _database!;
+    }
+    _initFuture ??= _openAndCacheDatabase();
+    try {
+      return await _initFuture!;
+    } finally {
+      _initFuture = null;
+    }
   }
 
-  /// Inisialisasi database: menentukan path dan membuka koneksi.
-  ///
-  /// Database disimpan di internal storage sesuai [SEC-001].
-  /// Callback [_onCreate] dipanggil saat database pertama kali dibuat.
-  /// Callback [_onUpgrade] dipanggil saat versi berubah.
-  Future<Database> _initDatabase() async {
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, _databaseName);
+  Future<Database> _openAndCacheDatabase() async {
+    final db = await _initDatabase();
+    _database = db;
+    return db;
+  }
 
-    return openDatabase(
-      path,
-      version: _databaseVersion,
-      onConfigure: _onConfigure,
-      onCreate: _onCreate,
-      onUpgrade: _onUpgrade,
-    );
+  /// Inisialisasi database: menentukan path sesuai platform dan membuka koneksi.
+  ///
+  /// Pada IO, database disimpan di internal storage sesuai [SEC-001].
+  /// Pada Web (`kIsWeb`), membuka database IndexedDB virtual tanpa `getDatabasesPath()`.
+  Future<Database> _initDatabase() async {
+    final isWeb = _isWebPlatform;
+    final openConfig = isWeb
+        ? DatabaseOpenConfig.web(_databaseName)
+        : DatabaseOpenConfig.io(await getDatabasesPath(), _databaseName);
+    final opener = _openDatabaseOverride ?? openDatabase;
+
+    try {
+      return await opener(
+        openConfig.path,
+        version: _databaseVersion,
+        onConfigure: _onConfigure,
+        onCreate: _onCreate,
+        onUpgrade: _onUpgrade,
+      );
+    } catch (e) {
+      if (isWeb) {
+        throw WebStorageUnavailableException(
+          'Penyimpanan lokal browser (IndexedDB) tidak tersedia atau diblokir. '
+          'Nonaktifkan mode Private/Incognito atau izinkan penyimpanan situs lalu coba muat ulang.',
+          cause: e,
+        );
+      }
+      rethrow;
+    }
   }
 
   /// Reset pengaturan ke default pabrik (menghapus tabel settings dan
@@ -303,6 +363,10 @@ class DatabaseHelper {
         'ALTER TABLE settings ADD COLUMN is_imam_schedule_locked INTEGER NOT NULL DEFAULT 0',
       );
     }
+    if (oldVersion < 12) {
+      // Tabel penyimpanan BLOB gambar slideshow untuk Web (IndexedDB SQLite)
+      await _createSlideshowImageBlobsTable(db);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -381,6 +445,13 @@ class DatabaseHelper {
   /// Indexes:
   /// - `idx_cities_province` — Untuk query by province
   /// - `idx_cities_name` — Untuk search by city name
+  @visibleForTesting
+  Future<void> onUpgradeForTesting(
+    Database db,
+    int oldVersion,
+    int newVersion,
+  ) => _onUpgrade(db, oldVersion, newVersion);
+
   @visibleForTesting
   Future<void> createTablesForTesting(Database db) => _createTables(db);
 
@@ -560,11 +631,24 @@ class DatabaseHelper {
       )
     ''');
 
+    // -- Table: slideshow_image_blobs (Web BLOB payload per stored_key) --
+    await _createSlideshowImageBlobsTable(db);
+
     // -- Indexes untuk query performance --
     await db.execute(
       'CREATE INDEX idx_cities_province ON cities(province_name)',
     );
     await db.execute('CREATE INDEX idx_cities_name ON cities(city_name)');
+  }
+
+  Future<void> _createSlideshowImageBlobsTable(Database db) async {
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS slideshow_image_blobs (
+        stored_key TEXT PRIMARY KEY,
+        bytes BLOB NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))
+      )
+    ''');
   }
 
   /// Insert default settings row (singleton, id = 1).
@@ -636,6 +720,13 @@ class DatabaseHelper {
       await db.close();
     }
     _database = null;
+    _initFuture = null;
+  }
+
+  @visibleForTesting
+  void configureForTesting({bool? isWeb, DatabaseOpener? openDatabaseFn}) {
+    _isWebOverride = isWeb;
+    _openDatabaseOverride = openDatabaseFn;
   }
 
   // ---------------------------------------------------------------------------
@@ -667,6 +758,9 @@ class DatabaseHelper {
   @visibleForTesting
   void resetForTesting() {
     _database = null;
+    _initFuture = null;
+    _isWebOverride = null;
+    _openDatabaseOverride = null;
     _instance = null;
   }
 }

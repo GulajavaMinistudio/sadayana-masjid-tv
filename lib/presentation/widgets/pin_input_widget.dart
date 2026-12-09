@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -12,6 +13,7 @@ class PinInputWidget extends StatefulWidget {
   final ValueChanged<String> onCompleted;
   final bool showError;
   final bool autofocus;
+  final bool? isWebOverride;
 
   const PinInputWidget({
     super.key,
@@ -19,6 +21,7 @@ class PinInputWidget extends StatefulWidget {
     required this.onCompleted,
     this.showError = false,
     this.autofocus = true,
+    @visibleForTesting this.isWebOverride,
   });
 
   @override
@@ -44,6 +47,7 @@ class _PinInputWidgetState extends State<PinInputWidget>
     _digits = List.filled(widget.pinLength, '');
     _hiddenController = TextEditingController();
     _hiddenController.addListener(_onHiddenTextChanged);
+    _hiddenFocusNode.addListener(_onHiddenFocusChanged);
 
     _shakeController = AnimationController(
       vsync: this,
@@ -82,10 +86,17 @@ class _PinInputWidgetState extends State<PinInputWidget>
   @override
   void dispose() {
     _shakeController.dispose();
+    _hiddenFocusNode.removeListener(_onHiddenFocusChanged);
     _hiddenController.removeListener(_onHiddenTextChanged);
     _hiddenController.dispose();
     _hiddenFocusNode.dispose();
     super.dispose();
+  }
+
+  void _onHiddenFocusChanged() {
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   /// Menangkap digit dari soft keyboard melalui hidden TextField.
@@ -93,16 +104,38 @@ class _PinInputWidgetState extends State<PinInputWidget>
   /// Setiap kali karakter masuk ke hidden field:
   /// 1. Ambil digit terakhir → teruskan ke [_onDigitEntered]
   /// 2. Clear field di frame berikutnya supaya siap menerima input berikutnya
+  // Tracks last consumed value so selection/composing updates in the same
+  // frame (common on Web DOM input) do not re-enter the same digit.
+  String _lastProcessedHiddenText = '';
+
   void _onHiddenTextChanged() {
     final text = _hiddenController.text;
-    if (text.isEmpty) return;
-    final digit = text[text.length - 1];
-    if (int.tryParse(digit) != null) {
-      _onDigitEntered(digit);
+    if (text.isEmpty) {
+      _lastProcessedHiddenText = '';
+      return;
     }
+    if (text == _lastProcessedHiddenText) {
+      return;
+    }
+
+    final delta = text.startsWith(_lastProcessedHiddenText)
+        ? text.substring(_lastProcessedHiddenText.length)
+        : text;
+    _lastProcessedHiddenText = text;
+
+    for (var i = 0; i < delta.length; i++) {
+      final ch = delta[i];
+      if (int.tryParse(ch) != null) {
+        _onDigitEntered(ch);
+      }
+    }
+
     // Clear setelah frame ini selesai agar soft keyboard tetap terbuka.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _hiddenController.clear();
+      if (mounted && _hiddenController.text.isNotEmpty) {
+        _lastProcessedHiddenText = '';
+        _hiddenController.clear();
+      }
     });
   }
 
@@ -142,41 +175,46 @@ class _PinInputWidgetState extends State<PinInputWidget>
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
     final key = event.logicalKey;
+    final isWeb = widget.isWebOverride ?? kIsWeb;
+    final suppressKeyDigitsOnWeb = isWeb && _hiddenFocusNode.hasFocus;
 
-    // Handle digits 0-9
-    if (key.keyLabel.length == 1 && int.tryParse(key.keyLabel) != null) {
-      _onDigitEntered(key.keyLabel);
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad0) {
-      _onDigitEntered('0');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad1) {
-      _onDigitEntered('1');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad2) {
-      _onDigitEntered('2');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad3) {
-      _onDigitEntered('3');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad4) {
-      _onDigitEntered('4');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad5) {
-      _onDigitEntered('5');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad6) {
-      _onDigitEntered('6');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad7) {
-      _onDigitEntered('7');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad8) {
-      _onDigitEntered('8');
-      return KeyEventResult.handled;
-    } else if (key == LogicalKeyboardKey.numpad9) {
-      _onDigitEntered('9');
-      return KeyEventResult.handled;
+    // Handle digits 0-9 (skip on Web while hidden TextField owns IME/DOM input
+    // to prevent double-digit entry from both keydown and TextField input).
+    if (!suppressKeyDigitsOnWeb) {
+      if (key.keyLabel.length == 1 && int.tryParse(key.keyLabel) != null) {
+        _onDigitEntered(key.keyLabel);
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad0) {
+        _onDigitEntered('0');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad1) {
+        _onDigitEntered('1');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad2) {
+        _onDigitEntered('2');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad3) {
+        _onDigitEntered('3');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad4) {
+        _onDigitEntered('4');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad5) {
+        _onDigitEntered('5');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad6) {
+        _onDigitEntered('6');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad7) {
+        _onDigitEntered('7');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad8) {
+        _onDigitEntered('8');
+        return KeyEventResult.handled;
+      } else if (key == LogicalKeyboardKey.numpad9) {
+        _onDigitEntered('9');
+        return KeyEventResult.handled;
+      }
     }
 
     // Handle Navigation
@@ -232,7 +270,7 @@ class _PinInputWidgetState extends State<PinInputWidget>
                 // Defer ke frame berikutnya agar key-event selesai sebelum IME
                 // connection dibuka — sama seperti pattern di identity/treasury.
                 WidgetsBinding.instance.addPostFrameCallback((_) {
-                  _hiddenFocusNode.requestFocus();
+                  if (mounted) _hiddenFocusNode.requestFocus();
                 });
               },
               builder: (isFocusedWrapper) {
@@ -243,7 +281,9 @@ class _PinInputWidgetState extends State<PinInputWidget>
                     final isFilled = _digits[index].isNotEmpty;
                     // isFocused indicates if the whole UI widget is focused.
                     // we highlight the current sub-box if wrapper is focused, or we can just highlight it relative to others
-                    final boxFocused = isFocusedWrapper && isCurrent;
+                    final boxFocused =
+                        (isFocusedWrapper || _hiddenFocusNode.hasFocus) &&
+                        isCurrent;
 
                     return Padding(
                       padding: EdgeInsets.symmetric(horizontal: 8.w),

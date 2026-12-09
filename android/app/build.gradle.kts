@@ -32,10 +32,6 @@ android {
         buildConfig = true
     }
 
-    kotlinOptions {
-        jvmTarget = JavaVersion.VERSION_17.toString()
-    }
-
     defaultConfig {
         applicationId = "gulajava.mini.miqotul_khoir_tv"
         // You can update the following values to match your application needs.
@@ -70,6 +66,12 @@ android {
             // storePassword). That file must never be committed to version control.
             signingConfig = signingConfigs.getByName("release")
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
 }
 

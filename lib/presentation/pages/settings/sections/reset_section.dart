@@ -6,6 +6,7 @@ import '../../../../core/theme/islamic_colors.dart';
 import '../../../../core/theme/islamic_typography.dart';
 import '../../../cubits/settings/settings_cubit.dart';
 import '../../../widgets/focusable_widget.dart';
+import '../../../widgets/web_storage_notice.dart';
 import '../../splash_page.dart';
 
 /// Section untuk mereset pengaturan ke default pabrik.
@@ -13,7 +14,9 @@ import '../../splash_page.dart';
 /// Akan menampilkan dialog konfirmasi sebelum menghapus semua data
 /// dan menavigasi kembali ke Setup Wizard (via SplashPage).
 class ResetSection extends StatelessWidget {
-  const ResetSection({super.key});
+  final bool? isWebOverride;
+
+  const ResetSection({super.key, @visibleForTesting this.isWebOverride});
 
   Future<void> _confirmReset(BuildContext context) async {
     final curContext = context;
@@ -178,7 +181,9 @@ class ResetSection extends StatelessWidget {
             'Hapus semua pengaturan dan kembali ke wizard pengaturan awal.',
             style: IslamicTypography.caption(color: IslamicColors.textMuted),
           ),
-          SizedBox(height: 32.h),
+          SizedBox(height: 24.h),
+          WebStorageNotice(isWebOverride: isWebOverride),
+          SizedBox(height: 24.h),
 
           // Tombol Reset
           SizedBox(

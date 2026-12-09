@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 import 'package:miqotul_khoir_tv/domain/services/audio_alert_service.dart';
+import 'package:miqotul_khoir_tv/domain/services/error_reporting_service.dart';
 
 /// Implementasi konkret [AudioAlertService] menggunakan package `audioplayers`.
 ///
@@ -14,15 +14,19 @@ import 'package:miqotul_khoir_tv/domain/services/audio_alert_service.dart';
 /// saat cubit di-close untuk mencegah memory leak (CON-006).
 ///
 /// Error handling — dua lapisan:
-/// 1. **try-catch** di [playAlert]: menangkap PlatformException yang dilempar
-///    secara synchronous saat pemanggilan `player.play()`.
-/// 2. **eventStream.onError listener**: menangkap MEDIA_ERROR_SYSTEM yang
-///    dipropagasi secara asinkron melalui event channel setelah `play()` selesai.
-///    Tanpa listener ini, stream error akan naik ke `PlatformDispatcher.onError`
-///    di main.dart dan dicatat sebagai fatal crash di Crashlytics.
+/// 1. **try-catch** di [playAlert]: menangkap PlatformException / browser
+///    autoplay error saat pemanggilan `player.play()`.
+/// 2. **eventStream.onError listener**: menangkap error asinkron seperti
+///    MEDIA_ERROR_SYSTEM lalu meneruskannya ke [ErrorReportingService].
 ///
 /// Ref: plan/feature-alarm-alert-1.md — TASK-009, CON-004, CON-006
 class AudioAlertServiceImpl implements AudioAlertService {
+  final ErrorReportingService _errorReporter;
+  final void Function()? _onAutoplayBlocked;
+  final AudioPlayer Function() _playerFactory;
+  final bool? _isWebOverride;
+  final Duration _webPlayTimeout;
+
   // Mutable agar bisa di-recreate setelah platform error.
   late AudioPlayer _player;
 
@@ -42,33 +46,50 @@ class AudioAlertServiceImpl implements AudioAlertService {
   static const String _alertAssetPath =
       'sound/alarm_before_adhan_and_iqamah.mp3';
 
-  AudioAlertServiceImpl() {
+  static const Duration _defaultWebPlayTimeout = Duration(seconds: 2);
+
+  AudioAlertServiceImpl({
+    required ErrorReportingService errorReporter,
+    void Function()? onAutoplayBlocked,
+    @visibleForTesting AudioPlayer Function()? playerFactory,
+    @visibleForTesting bool? isWebOverride,
+    @visibleForTesting Duration webPlayTimeout = _defaultWebPlayTimeout,
+  }) : _errorReporter = errorReporter,
+       _onAutoplayBlocked = onAutoplayBlocked,
+       _playerFactory = playerFactory ?? AudioPlayer.new,
+       _isWebOverride = isWebOverride,
+       _webPlayTimeout = webPlayTimeout {
     _initPlayer();
   }
+
+  bool get _isWeb => _isWebOverride ?? kIsWeb;
 
   /// Membuat instance [AudioPlayer] baru dan memasang error listener
   /// pada [AudioPlayer.eventStream].
   ///
   /// Listener `onError` pada stream mencegah MEDIA_ERROR_SYSTEM yang dipropagasi
   /// secara asinkron dari platform Android naik ke `PlatformDispatcher.onError`
-  /// sebagai fatal crash. Error tetap dicatat di Crashlytics sebagai non-fatal.
+  /// sebagai fatal crash. Error tetap dicatat sebagai non-fatal via
+  /// [ErrorReportingService].
   void _initPlayer() {
     if (_isDisposed) {
       return;
     }
 
-    _player = AudioPlayer();
+    _player = _playerFactory();
     _eventSubscription = _player.eventStream.listen(
       null, // data events tidak diproses
       onError: (Object e, StackTrace stackTrace) {
         // Absorb asynchronous stream errors dari native MediaPlayer/ExoPlayer.
-        // Tanpa listener ini, error naik ke PlatformDispatcher → fatal Crashlytics.
-        FirebaseCrashlytics.instance.recordError(
-          e,
-          stackTrace,
-          reason:
-              'AudioAlertService: stream error dari AudioPlayer (MEDIA_ERROR_SYSTEM)',
-          fatal: false,
+        // Tanpa listener ini, error naik ke PlatformDispatcher → fatal error.
+        unawaited(
+          _errorReporter.recordError(
+            e,
+            stackTrace,
+            reason:
+                'AudioAlertService: stream error dari AudioPlayer (MEDIA_ERROR_SYSTEM)',
+            fatal: false,
+          ),
         );
       },
       // cancelOnError: false agar subscription tidak otomatis dibatalkan
@@ -87,6 +108,19 @@ class AudioAlertServiceImpl implements AudioAlertService {
       try {
         await _playOnce();
       } catch (e, stackTrace) {
+        if (_isAutoplayBlockedError(e) || (_isWeb && e is TimeoutException)) {
+          _onAutoplayBlocked?.call();
+          await _recordPlayError(
+            e,
+            stackTrace,
+            isRetryAttempt: false,
+            reason:
+                'AudioAlertService: playAlert diblokir kebijakan autoplay browser',
+          );
+          await _recreatePlayer();
+          return;
+        }
+
         await _recordPlayError(
           e,
           stackTrace,
@@ -153,12 +187,23 @@ class AudioAlertServiceImpl implements AudioAlertService {
   }
 
   Future<void> _playOnce() {
-    return _player.play(AssetSource(_alertAssetPath));
+    final playFuture = _player.play(AssetSource(_alertAssetPath));
+    if (_isWeb) {
+      return playFuture.timeout(_webPlayTimeout);
+    }
+    return playFuture;
   }
 
   bool _isTimeoutPreparationError(Object error) {
     return error is TimeoutException ||
         error.toString().contains('TimeoutException after 0:00:30.000000');
+  }
+
+  bool _isAutoplayBlockedError(Object error) {
+    final message = error.toString().toLowerCase();
+    return message.contains('notallowederror') ||
+        message.contains("user didn't interact") ||
+        message.contains('autoplay');
   }
 
   Future<void> _recordPlayError(
@@ -167,20 +212,17 @@ class AudioAlertServiceImpl implements AudioAlertService {
     required bool isRetryAttempt,
     required String reason,
   }) async {
-    FirebaseCrashlytics.instance.setCustomKey(
+    await _errorReporter.setCustomKey(
       'audio_alert_error_type',
       error.runtimeType.toString(),
     );
-    FirebaseCrashlytics.instance.setCustomKey(
-      'audio_alert_retry',
-      isRetryAttempt,
-    );
-    FirebaseCrashlytics.instance.setCustomKey(
+    await _errorReporter.setCustomKey('audio_alert_retry', isRetryAttempt);
+    await _errorReporter.setCustomKey(
       'audio_alert_timeout_signature',
       _isTimeoutPreparationError(error),
     );
 
-    await FirebaseCrashlytics.instance.recordError(
+    await _errorReporter.recordError(
       error,
       stackTrace,
       reason: reason,

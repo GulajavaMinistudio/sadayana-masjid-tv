@@ -91,6 +91,7 @@ void main() {
 
     // Default: repo mengembalikan list kosong (tidak ada gambar)
     when(() => mockRepo.getAll()).thenAnswer((_) async => []);
+    when(() => mockStorage.readImageBytes(any())).thenAnswer((_) async => null);
     when(
       () => mockDisplayStateCubit.state,
     ).thenReturn(StandbyState(currentTime: DateTime.now()));

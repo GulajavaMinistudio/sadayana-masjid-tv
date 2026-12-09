@@ -8,6 +8,7 @@ import 'package:miqotul_khoir_tv/domain/entities/prayer_time.dart';
 import 'package:miqotul_khoir_tv/domain/entities/settings.dart';
 import 'package:miqotul_khoir_tv/domain/entities/transition_config.dart';
 import 'package:miqotul_khoir_tv/domain/entities/wisdom_quote.dart';
+import 'package:miqotul_khoir_tv/domain/errors/web_storage_unavailable_exception.dart';
 import 'package:miqotul_khoir_tv/domain/repositories/imam_schedule_repository.dart';
 import 'package:miqotul_khoir_tv/domain/repositories/settings_repository.dart';
 import 'package:miqotul_khoir_tv/domain/repositories/slideshow_image_repository.dart';
@@ -820,5 +821,56 @@ void main() {
 
       verify(() => audioAlertService.dispose()).called(1);
     });
+
+    test(
+      'init() absorbs WebStorageUnavailableException cleanly and keeps subscription alive for retry',
+      () async {
+        var calls = 0;
+        when(() => settingsRepository.getSettings()).thenAnswer((_) async {
+          calls++;
+          if (calls == 1) {
+            throw const WebStorageUnavailableException('IndexedDB blocked');
+          }
+          return const Settings();
+        });
+        when(
+          () => evaluateUseCase.evaluate(
+            now: any(named: 'now'),
+            dailyPrayerTimes: any(named: 'dailyPrayerTimes'),
+            config: any(named: 'config'),
+            hijriDate: any(named: 'hijriDate'),
+            activeQuotes: any(named: 'activeQuotes'),
+            slideshowImages: any(named: 'slideshowImages'),
+            todayImamSchedule: any(named: 'todayImamSchedule'),
+          ),
+        ).thenReturn(StandbyState(currentTime: DateTime(2026, 12, 8)));
+
+        final cubit = DisplayStateCubit(
+          evaluateUseCase: evaluateUseCase,
+          prayerTimeCubit: prayerTimeCubit,
+          settingsRepository: settingsRepository,
+          wisdomQuoteRepository: wisdomQuoteRepository,
+          slideshowImageRepository: slideshowImageRepository,
+          imamScheduleRepository: imamScheduleRepository,
+          audioAlertService: audioAlertService,
+        );
+
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+        expect(cubit.isClosed, isFalse);
+
+        // Simulated recovery after user clicks retry in SplashPage
+        await cubit.onSettingsChanged();
+        prayerTimeStreamController.add(
+          PrayerTimeLoaded(
+            dailyPrayerTimes: dailyPrayerTimes,
+            lastCalculatedAt: DateTime.now(),
+          ),
+        );
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+
+        verify(() => settingsRepository.getSettings()).called(2);
+        await cubit.close();
+      },
+    );
   });
 }

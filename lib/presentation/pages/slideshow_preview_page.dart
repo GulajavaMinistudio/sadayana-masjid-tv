@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -8,6 +6,7 @@ import '../../core/theme/islamic_colors.dart';
 import '../../core/theme/islamic_typography.dart';
 import '../../domain/entities/slideshow_image.dart';
 import '../widgets/focusable_widget.dart';
+import '../widgets/stored_slideshow_image.dart';
 
 /// Halaman pratinjau fullscreen untuk satu gambar slideshow.
 ///
@@ -55,11 +54,11 @@ class SlideshowPreviewPage extends StatelessWidget {
                       height: 720,
                       child: Container(
                         color: Colors.black,
-                        child: Image.file(
-                          File(image.storedPath),
+                        child: StoredSlideshowImage(
+                          storedPath: image.storedPath,
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.center,
-                          errorBuilder: (_, _, _) => Center(
+                          errorBuilder: (_) => Center(
                             child: Column(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [

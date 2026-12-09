@@ -322,6 +322,43 @@ void main() {
       act: (c) => c.replaceSlot(1),
       expect: () => <SlideshowSectionState>[],
     );
+
+    blocTest<SlideshowSectionCubit, SlideshowSectionState>(
+      'preserves existing slot media when replacement import throws validation error',
+      setUp: () {
+        when(
+          () => mockImagePickerPlatform.getImageFromSource(
+            source: any(named: 'source'),
+            options: any(named: 'options'),
+          ),
+        ).thenAnswer((_) async => _makeXFile(fakeBytes, 'too_big.png'));
+        when(() => repo.getBySlot(1)).thenAnswer((_) async => _kSlot1);
+        when(
+          () => storage.importImage(
+            slotIndex: any(named: 'slotIndex'),
+            originalFileName: any(named: 'originalFileName'),
+            bytes: any(named: 'bytes'),
+          ),
+        ).thenThrow(
+          const SlideshowStorageException(
+            code: SlideshowStorageErrorCode.fileTooLarge,
+            message: 'Ukuran gambar melebihi batas 5 MB',
+          ),
+        );
+      },
+      build: buildCubit,
+      act: (c) => c.replaceSlot(1),
+      expect: () => [
+        const SlideshowSectionState(images: [], isLoading: false, isBusy: true),
+        isA<SlideshowSectionState>()
+            .having((s) => s.isBusy, 'isBusy', isFalse)
+            .having((s) => s.errorMessage, 'errorMessage', contains('5 MB')),
+      ],
+      verify: (_) {
+        verifyNever(() => storage.deleteStoredImage(any()));
+        verifyNever(() => repo.save(any()));
+      },
+    );
   });
 
   // ---------------------------------------------------------------------------

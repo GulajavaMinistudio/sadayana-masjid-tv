@@ -1,7 +1,7 @@
 ---
 goal: Repository Architecture and Clean Architecture Seams Documentation
 date_created: 2026-10-15
-last_updated: 2026-10-22
+last_updated: 2026-12-08
 status: 'Active'
 tags: ["architecture", "clean-architecture", "polya-topography", "system-map"]
 ---
@@ -120,18 +120,22 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 ### 4.1 Layer Breakdown
 
 - **Domain Layer — `lib/domain/`:**
-  - Contains: 13 entities (incl. the sealed `DisplayState` hierarchy), 6 abstract repository interfaces, 2 abstract service interfaces, 2 use cases (`CalculatePrayerTimesUseCase`, `EvaluateDisplayStateUseCase`).
-  - Invariant: pure Dart only — imports limited to `dart:*`, `equatable`, `intl`, and the pure-Dart astronomy libraries `adhan`/`hijri`. Zero Flutter, SQLite, or Firebase imports (verified by import scan).
+  - Contains: 13 entities (incl. the sealed `DisplayState` hierarchy), `WebStorageUnavailableException`, 6 abstract repository interfaces, 3 abstract service interfaces (`AudioAlertService`, `SlideshowFileStorageService`, `ErrorReportingService`), and 2 use cases (`CalculatePrayerTimesUseCase`, `EvaluateDisplayStateUseCase`).
+  - Invariant: pure Dart only — imports limited to `dart:*`, `equatable`, `intl`, and the pure-Dart astronomy libraries `adhan`/`hijri`. Zero Flutter, SQLite, Firebase, `dart:io`, `dart:js_interop`, or `package:web` imports (verified by `test/analysis/web_architecture_purity_test.dart`).
 - **Use Cases — `lib/domain/usecases/`:**
   - `CalculatePrayerTimesUseCase` depends only on the `SettingsRepository` port; `EvaluateDisplayStateUseCase` is a pure function over `DateTime`, `DailyPrayerTimes`, `TransitionConfig`, and content lists.
   - Invariant: orchestrates domain rules without touching delivery mechanisms.
+- **Core Platform & UI Primitives — `lib/core/` (`theme/`, `platform/`, `app_version.dart`):**
+  - Contains Islamic glassmorphism theme tokens, TV safe area, `AppVersion` seam, and 3 Web/IO conditional platform seams (`ScreenWakeLockService`, `FullscreenService`, `AudioUnlockController` with `{_stub,_io,_web}` variants).
+  - Invariant: Flutter SDK only (+ `dart:js_interop` / `package:web` isolated inside `lib/core/platform/*_web.dart`); **zero** imports of `lib/domain/`, `lib/data/`, or `lib/presentation/` (verified).
 - **Interface Adapters — `lib/data/repositories/`, `lib/data/models/`, `lib/data/datasources/`, and `lib/presentation/cubits/`:**
-  - Repository implementations map SQLite rows ↔ domain entities (`fromMap`/`toMap`); local data sources own the query surface; Cubits act as presenters converting domain state into UI states.
-  - Invariant: presentation must never import `lib/data/` directly (verified); all wiring happens at the composition root.
-- **Frameworks & Drivers — `lib/data/services/`, `main.dart`, platform folders:**
-  - `DatabaseHelper` (sqflite singleton, schema v11, seed loader, migrations); `AudioAlertServiceImpl` (audioplayers); `SlideshowFileStorageServiceImpl` (path_provider file I/O); Firebase SDKs; Android host project.
-- **Composition Root — `lib/main.dart`:**
-  - Manual dependency injection, no service locator: builds data sources → repository implementations → use cases → Cubits, then registers 7 `RepositoryProvider`s (Settings, City, WisdomQuote, SlideshowImage, SlideshowFileStorage, Imam, ImamSchedule) and 3 global `BlocProvider`s (PrayerTime, DisplayState, Settings). `SetupWizardCubit`, `SlideshowSectionCubit`, and `ImamScheduleCubit` are created page-scoped inside their own pages.
+  - Repository implementations map SQLite rows ↔ domain entities (`fromMap`/`toMap`); local data sources own the query surface (shared cleanly between IO SQLite and Web IndexedDB WASM); Cubits act as presenters converting domain state into UI states.
+  - Invariant: `lib/presentation/` must never import `lib/data/`, `dart:io`, or conditional imports directly (verified by `test/analysis/web_architecture_purity_test.dart`); `lib/data/` must never import `lib/presentation/` or `lib/core/`. All wiring happens at the composition root.
+- **Frameworks & Drivers — `lib/data/services/`, `web/`, `android/`:**
+  - `DatabaseHelper` (SQLite singleton, schema v12 with additive `slideshow_image_blobs`, platform-aware DB path resolver); `AudioAlertServiceImpl` (injectable `ErrorReportingService` + `onAutoplayBlocked` callback); factory triads (`error_reporting_service_factory*`, `slideshow_file_storage_service_factory*` selecting filesystem IO vs. Web BLOB adapter); Web PWA host (`web/` with `index.html`, `manifest.json`, silent-update `sw.js`, `.nojekyll`, `sqlite3.wasm`, `sqflite_sw.js`); Android host project.
+- **Composition Root Tier — `lib/bootstrap/` + `lib/main.dart`:**
+  - `lib/bootstrap/` (`platform_bootstrap_{contract,factory_stub,factory_io,factory_web}.dart`) isolates `Platform.*`, `sqflite_common_ffi` vs. `sqflite_common_ffi_web`, orientation lock, Firebase/Crashlytics setup, and deferred post-first-frame Web Firebase Analytics (`5s` offline-safe timeout). Allowed to import across all layers and platform SDKs, and **imported exclusively by `lib/main.dart`** (verified by `test/analysis/web_architecture_purity_test.dart`).
+  - `lib/main.dart` runs `createPlatformBootstrap().initialize()`, wraps the UI tree in `WebViewportFrame` → `ScreenUtilInit` → `MaterialApp(builder: WebPortraitGuidanceOverlay)`, wires all data sources, repositories, services, and 3 global `BlocProvider`s, and registers 10 `RepositoryProvider`s (7 data/storage ports + 3 `lib/core/platform/` services). `SetupWizardCubit`, `SlideshowSectionCubit`, and `ImamScheduleCubit` remain page-scoped inside their own pages.
 
 ---
 
@@ -158,7 +162,7 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 | INV-004 | **Ports are the only cross-boundary contract** | 6 repository + 2 service abstract interfaces live in `lib/domain/` |
 | INV-005 | **Async Cubit lifecycle safety** | Convention after the `emit-after-close` incident: `if (isClosed) return;` before every post-`await` `emit()` — **31 guards across all 6 Cubits** (8 `ImamScheduleCubit`, 11 `SlideshowSectionCubit`, 7 `SettingsCubit`, 2 `SetupWizardCubit`, 2 `PrayerTimeCubit`, 1 `DisplayStateCubit`); 29 were added by the 2026-06-20 remediation, 2 pre-date it in `PrayerTimeCubit` (the reference implementation) |
 | INV-006 | **100% offline runtime** | Fonts, cities, quotes, and sounds are bundled; no runtime network fetch; Firebase is non-blocking and not required for any feature |
-| INV-007 | **Database integrity & versioning** | `_databaseVersion = 11` with sequential `if (oldVersion < N)` migrations; FK enforcement on; `settings` is a singleton row (`CHECK (id = 1)`) |
+| INV-007 | **Database integrity & versioning** | `_databaseVersion = 12` with sequential `if (oldVersion < N)` migrations (additive `slideshow_image_blobs` table on v12); FK enforcement on; `settings` is a singleton row (`CHECK (id = 1)`) |
 | INV-008 | **TV-safe rendering** | ScreenUtil baseline 1920×1080 (`.sp/.w/.h/.r` everywhere); landscape lock; minimum 48×48 logical-pixel targets; anti burn-in (dimmed Sholat screen, Midnight drift) |
 | INV-009 | **Timer lifecycle symmetry** | Every timer started by a Cubit (tick timers, countdowns) is cancelled in `close()`/`dispose()`; `PrayerTimeCubit` is the reference implementation |
 
@@ -171,34 +175,39 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 ```text
 [Project Root]
 ├── lib/
+│   ├── bootstrap/                   # Composition-root platform factories (IO vs Web WASM/Firebase)
 │   ├── core/app_version.dart        # Build-identity seam over the compile-time FLUTTER_BUILD_NAME/NUMBER dart-defines (pubspec.yaml = single source of truth)
+│   ├── core/platform/               # Web/IO conditional seams (WakeLock, Fullscreen, AudioUnlock)
 │   ├── core/theme/                  # Islamic colors, typography, ThemeData, TV safe area
 │   ├── data/
-│   │   ├── datasources/             # DatabaseHelper singleton + 6 local data sources
+│   │   ├── datasources/             # DatabaseHelper singleton v12 + 6 local data sources
 │   │   ├── models/                  # 6 SQLite row models (fromMap/toMap)
 │   │   ├── repositories/            # 6 port implementations
-│   │   └── services/                # AudioAlert & SlideshowFileStorage implementations
+│   │   └── services/                # AudioAlert, ErrorReporting & SlideshowFileStorage (IO + Web BLOB)
 │   ├── domain/
 │   │   ├── entities/                # 13 Equatable entities (incl. 9-state sealed DisplayState)
+│   │   ├── errors/                  # WebStorageUnavailableException (pure Dart)
 │   │   ├── repositories/            # 6 abstract ports
-│   │   ├── services/                # 2 abstract ports
+│   │   ├── services/                # 3 abstract ports (AudioAlert, SlideshowFileStorage, ErrorReporting)
 │   │   └── usecases/                # CalculatePrayerTimes, EvaluateDisplayState
 │   ├── presentation/
 │   │   ├── cubits/                  # 6 Cubits (3 global + 3 page-scoped)
 │   │   ├── pages/                   # Splash, MainDisplay (9 layouts), SetupWizard, Settings
-│   │   └── widgets/                 # 14 reusable Android-TV widgets
+│   │   └── widgets/                 # Reusable TV + Web viewport/banner/memory-image widgets
 │   ├── firebase_options.dart        # Generated FlutterFire configuration
 │   └── main.dart                    # Composition root + app bootstrap
-├── test/                            # 59 test files mirroring lib/ + Kemenag comparison
-│   ├── analysis/                   # Kemenag SIHAT comparison harness
+├── test/                            # Mirrors lib/ + architecture purity & Kemenag guards
+│   ├── analysis/                   # Kemenag SIHAT, AppVersion & Web import-purity guards
+│   ├── bootstrap/                   # PlatformBootstrap contract & Web telemetry fallback tests
 │   ├── core/ · data/ · domain/ · presentation/   # Mirror of lib/ layers
 │   └── preview_test.dart · widget_test.dart      # Root-level smoke tests
 ├── assets/                          # data (JSON), fonts (Poppins ×5), images, sound
 ├── android/                         # Android TV host project (Gradle Kotlin DSL)
+├── web/                             # Static PWA host (index.html, manifest.json, sw.js, .nojekyll, sqlite3.wasm, sqflite_sw.js, icons)
 ├── spec/                            # 6 technical specifications (SDLC history)
-├── plan/                            # 36 feature / bugfix implementation plans (+ README)
-├── docs/                            # Guides + this architecture map
-│   └── adr/                         # Architecture Decision Records (0001, 0002)
+├── plan/                            # Feature / bugfix implementation plans
+├── docs/                            # Guides + specs + plans + this architecture map
+│   └── adr/                         # Architecture Decision Records (0001–0005)
 ├── tools/                           # One-off Python/Dart automation scripts
 ├── landingpage/                     # Static HTML promo & user-guide pages
 ├── .agents/ · .commandcode/         # AI-agent SDLC toolkit (skills, rules, instructions)
@@ -209,11 +218,13 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 
 | Directory / Module | Primary Purpose | Clean Architecture Layer | Allowed Dependencies | Rules & Constraints |
 | :--- | :--- | :--- | :--- | :--- |
-| `lib/domain/` | Entities, use cases & ports | Entities + Use Cases (Core) | Pure Dart (`equatable`, `intl`, `adhan`, `hijri`) | Zero Flutter/SQLite/Firebase imports (verified); no dependency on outer layers |
-| `lib/data/` | SQLite, file & audio adapters | Interface Adapters + Frameworks & Drivers | `lib/domain/`, `sqflite`, `path_provider`, `audioplayers`, `image_picker` | Implements domain ports; must not import `lib/presentation/` (verified) |
-| `lib/presentation/` | Cubits, pages, widgets | Interface Adapters (presenters) | `lib/domain/`, `lib/core/`, `flutter_bloc`, ScreenUtil | Must not import `lib/data/` (verified); feature pages use page-scoped Cubits |
-| `lib/core/` | Islamic theme tokens, TV sizing helpers, and the `AppVersion` build-identity seam | Shared UI primitives | Flutter only | No `data`/`domain`/`presentation` imports (verified); `pubspec.yaml` is the single source of truth for the in-app version, resolved via `core/app_version.dart` (`AppVersion`) |
-| `test/` | Automated suites mirroring `lib/` | Verification | All layers + `bloc_test`, `mocktail`, `sqflite_common_ffi`, `fake_async` | In-memory SQLite for repository tests; 61 files / 562 tests; mirrors `lib/` layer-for-layer (`test/{core,data,domain,presentation}`) plus `test/analysis/` |
+| `lib/bootstrap/` | Platform initialization (`Platform.*`, SQLite FFI vs Web WASM, orientation lock, Firebase + deferred Web telemetry) | Composition Root | All `lib/` layers, `firebase_*`, `sqflite_common_ffi*`, `flutter` | **Imported exclusively by `lib/main.dart`** (verified by `test/analysis/web_architecture_purity_test.dart`); hides all `Platform.*` branching from domain/presentation |
+| `lib/domain/` | Entities, errors, use cases & ports | Entities + Use Cases (Core) | Pure Dart (`equatable`, `intl`, `adhan`, `hijri`) | Zero Flutter, SQLite, Firebase, `dart:io`, `dart:js_interop`, or `package:web` imports (verified); no dependency on outer layers |
+| `lib/data/` | SQLite, file/BLOB & audio/reporting adapters | Interface Adapters + Frameworks & Drivers | `lib/domain/`, `sqflite*`, `path_provider`, `audioplayers`, `image_picker`, `firebase_crashlytics` (IO only via conditional factory) | Implements domain ports; must not import `lib/presentation/` or `lib/core/` (verified) |
+| `lib/presentation/` | Cubits, pages, widgets | Interface Adapters (presenters) | `lib/domain/`, `lib/core/`, `flutter_bloc`, ScreenUtil | **Zero `dart:io`, zero conditional imports, zero `lib/data/` imports** (verified); feature pages use page-scoped Cubits |
+| `lib/core/` | Islamic theme tokens, TV sizing helpers, `AppVersion` seam, and conditional Web/IO platform services (`platform/`) | Shared UI & Platform Primitives | Flutter SDK (+ `dart:js_interop` / `package:web` inside `platform/*_web.dart` only) | Zero `data`/`domain`/`presentation` imports (verified); `pubspec.yaml` is the single source of truth for in-app version resolved via `AppVersion` |
+| `test/` | Automated suites mirroring `lib/` | Verification | All layers + `bloc_test`, `mocktail`, `sqflite_common_ffi`, `fake_async` | In-memory SQLite for repository tests; mirrors `lib/` layer-for-layer (`test/{bootstrap,core,data,domain,presentation}`) plus `test/analysis/` |
+| `web/` | Static Offline-First PWA host (CanvasKit JS target under subpath `/miqotul-khoir-tv-masjid-web/`) | Frameworks & Drivers | Static Web assets (`index.html`, `manifest.json`, `sw.js`, `.nojekyll`, `sqlite3.wasm`, `sqflite_sw.js`, icons) | Zero COOP/COEP assumption; relative `./` asset paths; silent background SW update (`D-005`) |
 | `assets/` | Seed JSON, fonts, images, alert sounds | Resources | — | `cities.json` (514 records) · `wisdom_quotes.json` (11 catalog) · Poppins ×5 weights bundled for offline use · 1 alert sound |
 | `spec/` · `plan/` | SDLC artifacts (specs, plans) | Documentation | — | Historical documents may drift from code; code is the source of truth |
 | `docs/` | Architecture map, ADRs, guides | Documentation | — | `ARCHITECTURE.md` (this file) is the canonical topology; `adr/` holds Accepted decision records |
@@ -227,7 +238,7 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 
 - **App Initialization:** `lib/main.dart` — bootstrap order: Flutter binding → Google Fonts offline lock → desktop SQLite FFI (Windows/Linux/macOS only) → `intl` `id_ID` locale → database warm-up → landscape lock → Firebase init → Crashlytics handlers → `runApp` → post-frame `logAppOpen`.
 - **Routing / First-Run Gate:** `lib/presentation/pages/splash_page.dart` — 2 s branding delay, `isFirstRun()` check, error fallback to the setup wizard.
-- **Database / Migrations:** `lib/data/datasources/database_helper.dart` — v11, sequential `if (oldVersion < N)` chain, tables: `settings` (singleton), `cities` (seeded), `slideshow_images`, `imams`, `imam_schedules`; indexes `idx_cities_province`, `idx_cities_name`.
+- **Database / Migrations:** `lib/data/datasources/database_helper.dart` — v12, sequential `if (oldVersion < N)` chain, platform-aware path (`getDatabasesPath()` on IO vs. `'miqotul_khoir.db'` on Web IndexedDB), tables: `settings` (singleton), `cities` (seeded), `slideshow_images`, `slideshow_image_blobs`, `imams`, `imam_schedules`; indexes `idx_cities_province`, `idx_cities_name`.
 - **Seed Data Assets:** `assets/data/cities.json` (514 city/kabupaten records with elevation) · `assets/data/wisdom_quotes.json` (11-item Quran/Hadith catalog).
 - **Android TV Host:** `android/app/src/main/AndroidManifest.xml` (`LEANBACK_LAUNCHER` intent filter; leanback and touchscreen features declared optional; TV banner) · `android/app/build.gradle.kts` (applicationId `gulajava.mini.miqotul_khoir_tv`, SDK levels, release signing, Firebase plugins).
 - **Firebase:** `lib/firebase_options.dart` · `firebase.json` · `android/app/google-services.json` (project `mqotulkhoir7`).
@@ -349,6 +360,9 @@ Measured reference: the full `flutter test` suite (59 files, 535 tests) complete
   - `if (isClosed) return;` guard convention for async Cubits after the `emit-after-close` crash — 31 guards across all 6 Cubits (recorded 2026-06-20 in `.agents/instructions/memory.instructions.md`).
   - **[ADR-0001](adr/0001-kemenag-sihat-prayer-times.md)** — Kemenag SIHAT calculation parameters (Subuh 20°, Isya 18°, ihtiyat +2 min) with elevation (DPL) correction.
   - **[ADR-0002](adr/0002-pure-dart-astronomy-in-domain.md)** — pure-Dart `adhan` / `hijri` are permitted inside `lib/domain/`; Flutter, SQLite, and Firebase imports remain forbidden there.
-  - Firebase Analytics `logAppOpen` deferred until after the first frame to avoid ANR on TV hardware.
-  - Offline-first mandate: Google Fonts runtime fetching disabled; Poppins font bundled in the APK.
+  - **[ADR-0003](adr/0003-sqflite-web-sqlite-wasm-blobs.md)** — `sqflite_common_ffi_web` (IndexedDB-backed SQLite WASM) + additive v12 `slideshow_image_blobs` table (`5 MB` cap per slot on Web).
+  - **[ADR-0004](adr/0004-github-pages-canvaskit-local-release.md)** — CanvasKit JS build (`--pwa-strategy=none`, subpath `/miqotul-khoir-tv-masjid-web/`) + local clean-copy release to GitHub Pages.
+  - **[ADR-0005](adr/0005-bootstrap-tier-and-memory-slideshow.md)** — Composition-root `lib/bootstrap/` tier + pure-memory `StoredSlideshowImage` keeping `lib/core/` pure and `lib/presentation/` at `0` `dart:io` imports.
+  - Firebase Analytics `logAppOpen` deferred until after the first frame (including 5 s offline-safe timeout on Web) to avoid startup stalls.
+  - Offline-first mandate: Google Fonts runtime fetching disabled; Poppins font bundled in both APK and Web PWA assets.
 - **Reference Documents:** `README.md` · `CONTEXT.md` · `docs/adr/` · `docs/ARCHITECTURE_PATTERNS.md` (illustrative samples; banner flags the divergence from real APIs) · `docs/SPECIFICATION_OVERVIEW.md` · `docs/DEVELOPMENT_WORKFLOW.md` (partially stale) · `docs/EXECUTION_WORKFLOW.md` · `docs/UI_UX_GUIDE.md` · `docs/TESTING_GUIDE.md` · `spec/` · `plan/` · `Product_Requirement_Document.md`.
