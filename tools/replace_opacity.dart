@@ -17,4 +17,5 @@ void main() {
       }
     }
   }
+  stdout.writeln('Updated $count file(s).');
 }

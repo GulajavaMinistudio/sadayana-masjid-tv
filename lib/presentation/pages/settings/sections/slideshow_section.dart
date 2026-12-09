@@ -4,6 +4,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../core/theme/islamic_colors.dart';
 import '../../../../core/theme/islamic_typography.dart';
+import '../../../../domain/entities/settings.dart';
 import '../../../../domain/entities/slideshow_image.dart';
 import '../../../../domain/repositories/slideshow_image_repository.dart';
 import '../../../../domain/services/slideshow_file_storage_service.dart';
@@ -369,7 +370,7 @@ class _SlideshowSectionContent extends StatelessWidget {
 
   /// Blok DPadStepper untuk konfigurasi jadwal slideshow (TASK-034 / TS-P6-006).
   Widget _buildScheduleBlock({
-    required settings,
+    required Settings settings,
     required SettingsCubit cubit,
   }) {
     return Column(

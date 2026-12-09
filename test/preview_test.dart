@@ -23,9 +23,8 @@ void main() {
           designSize: const Size(1920, 1080),
           child: MaterialApp(
             home: Navigator(
-              onPopPage: (route, result) {
+              onDidRemovePage: (route) {
                 didPop = true;
-                return route.didPop(result);
               },
               pages: [
                 MaterialPage(child: Scaffold(body: Text('Home'))),
@@ -59,6 +58,6 @@ void main() {
     await tester.tap(btn);
     await tester.pumpAndSettle();
 
-    print('Did pop? $didPop');
+    expect(didPop, isTrue);
   });
 }

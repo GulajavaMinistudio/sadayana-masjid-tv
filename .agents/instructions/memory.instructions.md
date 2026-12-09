@@ -141,3 +141,31 @@
 <!-- checkpoint-tail: HeaderWidget Web overlay clearance fixed (188.w, 628/628) + Smart TV Cursor-Mode Scroll Ergonomics COMPLETE (Spec v1.1.0, Plan v1.1.0, Iteration 2 Review GO, 666/666 tests, 0 analyzer errors, build/web & debug APK ready). Ready for APPROVAL-P4, optional /to-docs, selective commit, and GitHub Pages deploy. -->
 
 ---
+
+## 📝 Session Checkpoint: 2026-12-09 (Zero-Issue `dart analyze` Quick-Fix Cleanup)
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Bypass Mode (`/to-quick-fix`) — ✅ Complete (`dart analyze`: **`No issues found!`** across entire repository; `666/666` tests passing)
+- **Active Artifacts:**
+  - `docs/reviews/tv-cursor-scroll-ergonomics-review.md` — Status: ✅ Approved (`Iteration 2 Verdict: GO`, prior milestone)
+  - `docs/plan/tv-cursor-scroll-ergonomics-plan.md` — Status: 🔄 In Progress (`APPROVAL-P4` pending owner sign-off)
+- **Achieved Milestones:**
+  - Cleared all 4 remaining repository-wide `dart analyze` diagnostics with zero suppressions:
+    - `tools/replace_opacity.dart`: used `count` in `stdout.writeln('Updated $count file(s).');` (fixes `unused_local_variable` without triggering `avoid_print`).
+    - `lib/presentation/pages/settings/sections/slideshow_section.dart`: imported `Settings` and explicitly typed `required Settings settings` on `_buildScheduleBlock` (fixes `strict_top_level_inference`).
+    - `test/preview_test.dart`: migrated deprecated `Navigator.onPopPage` to `onDidRemovePage: (route) { didPop = true; }` and replaced `print('Did pop? $didPop');` with real assertion `expect(didPop, isTrue);` (fixes `deprecated_member_use` and `avoid_print`).
+  - Verified clean post-edit gates: `dart format` (`0` changes across 3 modified files), whole-repo `dart analyze` (`No issues found!`), and full `flutter test --reporter=expanded` (**`666 / 666` passed**).
+- **Dead-Ends (Do NOT Repeat):**
+  - None (zero suppressions added; note `tools/replace_opacity.dart` was statically verified and formatted without executing against `lib/`).
+- **Updated Files:**
+  - `tools/replace_opacity.dart` — CLI summary output via `stdout.writeln`
+  - `lib/presentation/pages/settings/sections/slideshow_section.dart` — explicit `Settings` parameter type annotation
+  - `test/preview_test.dart` — `onDidRemovePage` migration + `expect(didPop, isTrue)` assertion
+- **Decisions Made:**
+  - Fixed all 3 independent 1-line diagnostics directly without creating multi-file planning overhead (*Pedantry vs. Mastery*), tightening repository lint baseline cleanly to **0 issues**.
+- **Next Action / Pending:**
+  - Rebuild `build/web/` (`flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"`) if deploying the `slideshow_section.dart` edit to GitHub Pages, or review `APPROVAL-P4` / stage and commit selectively with user approval (`GEMINI.md`).
+
+<!-- checkpoint-tail: Repo-wide dart analyze now reports 0 issues (tools/replace_opacity.dart, slideshow_section.dart, test/preview_test.dart cleaned) and full suite passes 666/666. Ready for final APPROVAL-P4, selective commit, and optional Web bundle rebuild/deploy. -->
+
+---
