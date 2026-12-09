@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -10,9 +12,12 @@ import '../../../cubits/setup_wizard/setup_wizard_cubit.dart';
 import '../../../cubits/setup_wizard/setup_wizard_state.dart';
 import '../../../widgets/focusable_widget.dart';
 import '../../../widgets/glassmorphism_card.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 class LocationStep extends StatefulWidget {
-  const LocationStep({super.key});
+  final bool? isWebOverride;
+
+  const LocationStep({super.key, @visibleForTesting this.isWebOverride});
 
   @override
   State<LocationStep> createState() => _LocationStepState();
@@ -296,6 +301,7 @@ class _LocationStepState extends State<LocationStep> {
           items: items,
           selectedItem: value,
           itemLabel: itemLabel,
+          isWebOverride: widget.isWebOverride,
         ),
       ).then((selected) {
         if (selected != null) onChanged(selected);
@@ -436,22 +442,99 @@ class _LocationStepState extends State<LocationStep> {
 // Menggantikan DropdownButton yang tidak menangani LogicalKeyboardKey.select.
 // ---------------------------------------------------------------------------
 
-class _DropdownPickerDialog<T> extends StatelessWidget {
+class _DropdownPickerDialog<T> extends StatefulWidget {
   final String title;
   final List<T> items;
   final T? selectedItem;
   final String Function(T) itemLabel;
+  final bool? isWebOverride;
 
   const _DropdownPickerDialog({
-    super.key,
     required this.title,
     required this.items,
     this.selectedItem,
     required this.itemLabel,
+    this.isWebOverride,
   });
 
   @override
+  State<_DropdownPickerDialog<T>> createState() =>
+      _DropdownPickerDialogState<T>();
+}
+
+class _DropdownPickerDialogState<T> extends State<_DropdownPickerDialog<T>> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleInitialJump();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  double _rowHeight() => math.max(48.0, 64.h);
+
+  void _scheduleInitialJump() {
+    final selected = widget.selectedItem;
+    if (selected == null || widget.items.isEmpty) return;
+
+    final selectedIndex = widget.items.indexOf(selected);
+    if (selectedIndex < 0) return;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_scrollController.hasClients ||
+          _scrollController.positions.length != 1) {
+        return;
+      }
+      final rowHeight = _rowHeight();
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      final targetIndex = (selectedIndex - 2).clamp(0, widget.items.length - 1);
+      final targetOffset = (targetIndex * rowHeight).clamp(0.0, maxExtent);
+      _scrollController.jumpTo(targetOffset);
+    });
+  }
+
+  Widget _buildDismissButton(BuildContext context) {
+    return FocusableWidget(
+      onSelect: () => Navigator.of(context).pop(),
+      builder: (isFocused) => AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 10.h),
+        decoration: BoxDecoration(
+          color: isFocused
+              ? IslamicColors.goldAmber.withValues(alpha: 0.2)
+              : IslamicColors.surfaceLight,
+          borderRadius: BorderRadius.circular(10.r),
+          border: Border.all(
+            color: isFocused
+                ? IslamicColors.goldAmber
+                : IslamicColors.glassBorder,
+            width: 1.5,
+          ),
+        ),
+        child: Text(
+          'Tutup',
+          style: IslamicTypography.body(
+            color: isFocused
+                ? IslamicColors.goldAmber
+                : IslamicColors.textPrimary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final itemExtent = _rowHeight();
+
     return Dialog(
       backgroundColor: IslamicColors.surfaceDark,
       shape: RoundedRectangleBorder(
@@ -459,7 +542,7 @@ class _DropdownPickerDialog<T> extends StatelessWidget {
         side: BorderSide(color: IslamicColors.glassBorder),
       ),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: 520.w, maxHeight: 600.h),
+        constraints: BoxConstraints(maxWidth: 640.w, maxHeight: 600.h),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -467,7 +550,7 @@ class _DropdownPickerDialog<T> extends StatelessWidget {
             Padding(
               padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 20.h),
               child: Text(
-                title,
+                widget.title,
                 style: IslamicTypography.title(
                   color: IslamicColors.goldAmber,
                   fontWeight: FontWeight.bold,
@@ -475,63 +558,92 @@ class _DropdownPickerDialog<T> extends StatelessWidget {
               ),
             ),
             Divider(color: IslamicColors.glassBorder, height: 1, thickness: 1),
-            // Scrollable list
+            // Scrollable list with Web cursor controls & dismiss footer
             Flexible(
-              child: ListView.builder(
+              child: TvScrollableArea(
+                controller: _scrollController,
+                layout: TvScrollControlLayout.footerBar,
                 shrinkWrap: true,
-                itemCount: items.length,
-                itemBuilder: (context, index) {
-                  final item = items[index];
-                  final isSelected = item == selectedItem;
-                  // Autofocus: item yang sudah dipilih, atau item pertama jika belum ada pilihan.
-                  // Flutter akan otomatis scroll ListView ke item yang autofocus.
-                  final autofocus =
-                      isSelected || (selectedItem == null && index == 0);
-                  return FocusableWidget(
-                    autofocus: autofocus,
-                    onSelect: () => Navigator.of(context).pop(item),
-                    builder: (isFocused) {
-                      return GestureDetector(
-                        onTap: () => Navigator.of(context).pop(item),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 150),
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 24.w,
-                            vertical: 14.h,
-                          ),
-                          color: isFocused
-                              ? IslamicColors.goldAmber.withValues(alpha: 0.15)
-                              : (isSelected
-                                    ? IslamicColors.surfaceLight.withValues(
-                                        alpha: 0.4,
-                                      )
-                                    : Colors.transparent),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 24.r,
-                                child: isSelected
-                                    ? Icon(
-                                        Icons.check,
-                                        color: IslamicColors.goldAmber,
-                                        size: 20.r,
-                                      )
-                                    : null,
+                isWebOverride: widget.isWebOverride,
+                trailingFooterWidget: _buildDismissButton(context),
+                builder: (context, controller) {
+                  return ListView.builder(
+                    controller: controller,
+                    shrinkWrap: true,
+                    itemExtent: itemExtent,
+                    itemCount: widget.items.length,
+                    itemBuilder: (context, index) {
+                      final item = widget.items[index];
+                      final isSelected = item == widget.selectedItem;
+                      final autofocus =
+                          isSelected ||
+                          (widget.selectedItem == null && index == 0);
+                      return FocusableWidget(
+                        autofocus: autofocus,
+                        onSelect: () => Navigator.of(context).pop(item),
+                        builder: (isFocused) {
+                          return GestureDetector(
+                            onTap: () => Navigator.of(context).pop(item),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 150),
+                              margin: EdgeInsets.symmetric(
+                                horizontal: 12.w,
+                                vertical: 3.h,
                               ),
-                              SizedBox(width: 12.w),
-                              Expanded(
-                                child: Text(
-                                  itemLabel(item),
-                                  style: IslamicTypography.body(
-                                    color: isSelected
-                                        ? IslamicColors.goldAmber
-                                        : IslamicColors.textPrimary,
-                                  ),
+                              padding: EdgeInsets.symmetric(horizontal: 16.w),
+                              decoration: BoxDecoration(
+                                color: isFocused
+                                    ? IslamicColors.goldAmber.withValues(
+                                        alpha: 0.18,
+                                      )
+                                    : (isSelected
+                                          ? IslamicColors.surfaceLight
+                                                .withValues(alpha: 0.5)
+                                          : Colors.transparent),
+                                borderRadius: BorderRadius.circular(10.r),
+                                border: Border.all(
+                                  color: isFocused
+                                      ? IslamicColors.goldAmber
+                                      : (isSelected
+                                            ? IslamicColors.goldAmber
+                                                  .withValues(alpha: 0.65)
+                                            : Colors.transparent),
+                                  width: 1.5,
                                 ),
                               ),
-                            ],
-                          ),
-                        ),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 24.r,
+                                    child: isSelected
+                                        ? Icon(
+                                            Icons.check,
+                                            color: IslamicColors.goldAmber,
+                                            size: 20.r,
+                                          )
+                                        : null,
+                                  ),
+                                  SizedBox(width: 12.w),
+                                  Expanded(
+                                    child: Text(
+                                      widget.itemLabel(item),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: IslamicTypography.body(
+                                        color: isSelected
+                                            ? IslamicColors.goldAmber
+                                            : IslamicColors.textPrimary,
+                                        fontWeight: isSelected
+                                            ? FontWeight.w600
+                                            : FontWeight.w400,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
                       );
                     },
                   );

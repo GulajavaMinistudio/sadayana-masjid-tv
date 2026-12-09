@@ -15,6 +15,7 @@ import '../../../cubits/display_state/display_state_cubit.dart';
 import '../../../widgets/dpad_stepper.dart';
 import '../../../widgets/focusable_widget.dart';
 import '../../../widgets/stored_slideshow_image.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 import '../../slideshow_preview_page.dart';
 
 /// Section pengaturan Slideshow Pengumuman Masjid.
@@ -34,7 +35,9 @@ import '../../slideshow_preview_page.dart';
 ///
 /// Ref: Plan feature-slideshow-pengumuman-1.md Phase 6 (TASK-031..038)
 class SlideshowSection extends StatelessWidget {
-  const SlideshowSection({super.key});
+  final bool? isWebOverride;
+
+  const SlideshowSection({super.key, this.isWebOverride});
 
   @override
   Widget build(BuildContext context) {
@@ -44,13 +47,15 @@ class SlideshowSection extends StatelessWidget {
         storageService: context.read<SlideshowFileStorageService>(),
         displayStateCubit: context.read<DisplayStateCubit>(),
       )..loadImages(),
-      child: const _SlideshowSectionContent(),
+      child: _SlideshowSectionContent(isWebOverride: isWebOverride),
     );
   }
 }
 
 class _SlideshowSectionContent extends StatelessWidget {
-  const _SlideshowSectionContent();
+  final bool? isWebOverride;
+
+  const _SlideshowSectionContent({this.isWebOverride});
 
   /// Format integer ke string dua digit (e.g. 3 → '03').
   String _pad(int n) => n.toString().padLeft(2, '0');
@@ -213,139 +218,144 @@ class _SlideshowSectionContent extends StatelessWidget {
 
                 // ─── Konten Scrollable ───────────────────────────────────── //
                 Expanded(
-                  child: SingleChildScrollView(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // ─── Blok Jadwal — non-interaktif saat OFF (TS-P6-002 + TASK-034) ─ //
-                        ExcludeFocus(
-                          excluding: !enabled,
-                          child: IgnorePointer(
-                            ignoring: !enabled,
-                            child: Opacity(
-                              opacity: enabled ? 1.0 : 0.4,
-                              child: _buildScheduleBlock(
-                                settings: settings,
-                                cubit: settingsCubit,
+                  child: TvScrollableArea(
+                    layout: TvScrollControlLayout.sideRail,
+                    isWebOverride: isWebOverride,
+                    builder: (context, controller) => SingleChildScrollView(
+                      controller: controller,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // ─── Blok Jadwal — non-interaktif saat OFF (TS-P6-002 + TASK-034) ─ //
+                          ExcludeFocus(
+                            excluding: !enabled,
+                            child: IgnorePointer(
+                              ignoring: !enabled,
+                              child: Opacity(
+                                opacity: enabled ? 1.0 : 0.4,
+                                child: _buildScheduleBlock(
+                                  settings: settings,
+                                  cubit: settingsCubit,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: 24.h),
+                          SizedBox(height: 24.h),
 
-                        Divider(color: IslamicColors.glassBorder),
-                        SizedBox(height: 16.h),
+                          Divider(color: IslamicColors.glassBorder),
+                          SizedBox(height: 16.h),
 
-                        // ─── Header blok gambar ─────────────────────────── //
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Kelola Gambar Slideshow',
-                              style: IslamicTypography.body(
-                                color: IslamicColors.textSecondary,
-                              ),
-                            ),
-                            Text(
-                              '$filledCount dari 3 slot terisi',
-                              style: IslamicTypography.caption(
-                                color: filledCount > 0
-                                    ? IslamicColors.success
-                                    : IslamicColors.textSecondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 12.h),
-
-                        // ─── Pesan error jika ada ───────────────────────── //
-                        if (slideshowState.errorMessage != null) ...[
-                          Container(
-                            padding: EdgeInsets.all(12.r),
-                            decoration: BoxDecoration(
-                              color: IslamicColors.error.withValues(
-                                alpha: 0.15,
-                              ),
-                              borderRadius: BorderRadius.circular(8.r),
-                              border: Border.all(
-                                color: IslamicColors.error.withValues(
-                                  alpha: 0.5,
+                          // ─── Header blok gambar ─────────────────────────── //
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'Kelola Gambar Slideshow',
+                                style: IslamicTypography.body(
+                                  color: IslamicColors.textSecondary,
                                 ),
                               ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.error_outline,
-                                  color: IslamicColors.error,
-                                  size: 20.sp,
+                              Text(
+                                '$filledCount dari 3 slot terisi',
+                                style: IslamicTypography.caption(
+                                  color: filledCount > 0
+                                      ? IslamicColors.success
+                                      : IslamicColors.textSecondary,
                                 ),
-                                SizedBox(width: 8.w),
-                                Expanded(
-                                  child: Text(
-                                    slideshowState.errorMessage!,
-                                    style: IslamicTypography.caption(
-                                      color: IslamicColors.error,
-                                    ),
-                                  ),
-                                ),
-                                FocusableWidget(
-                                  onSelect: () => context
-                                      .read<SlideshowSectionCubit>()
-                                      .clearError(),
-                                  builder: (isFocused) => Icon(
-                                    Icons.close,
-                                    color: isFocused
-                                        ? IslamicColors.goldAmber
-                                        : IslamicColors.textSecondary,
-                                    size: 20.sp,
-                                  ),
-                                ),
-                              ],
-                            ),
+                              ),
+                            ],
                           ),
                           SizedBox(height: 12.h),
-                        ],
 
-                        // ─── Indikator loading saat operasi berjalan ────── //
-                        if (slideshowState.isBusy)
-                          Padding(
-                            padding: EdgeInsets.only(bottom: 12.h),
-                            child: LinearProgressIndicator(
-                              color: IslamicColors.goldAmber,
-                              backgroundColor: IslamicColors.glassWhite,
-                            ),
-                          ),
-
-                        // ─── 3 Slot Gambar (TASK-035) ────────────────────── //
-                        ...List.generate(3, (i) {
-                          final slotIndex = i + 1;
-                          final image = slideshowState.images
-                              .where((img) => img.slotIndex == slotIndex)
-                              .firstOrNull;
-                          return Padding(
-                            padding: EdgeInsets.only(bottom: 16.h),
-                            child: _SlotCard(
-                              slotIndex: slotIndex,
-                              image: image,
-                              isBusy: slideshowState.isBusy,
-                              onImport: () => cubit.importIntoSlot(slotIndex),
-                              onReplace: () => cubit.replaceSlot(slotIndex),
-                              onPreview: () {
-                                if (image != null) {
-                                  Navigator.of(context).push(
-                                    MaterialPageRoute(
-                                      builder: (_) =>
-                                          SlideshowPreviewPage(image: image),
+                          // ─── Pesan error jika ada ───────────────────────── //
+                          if (slideshowState.errorMessage != null) ...[
+                            Container(
+                              padding: EdgeInsets.all(12.r),
+                              decoration: BoxDecoration(
+                                color: IslamicColors.error.withValues(
+                                  alpha: 0.15,
+                                ),
+                                borderRadius: BorderRadius.circular(8.r),
+                                border: Border.all(
+                                  color: IslamicColors.error.withValues(
+                                    alpha: 0.5,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.error_outline,
+                                    color: IslamicColors.error,
+                                    size: 20.sp,
+                                  ),
+                                  SizedBox(width: 8.w),
+                                  Expanded(
+                                    child: Text(
+                                      slideshowState.errorMessage!,
+                                      style: IslamicTypography.caption(
+                                        color: IslamicColors.error,
+                                      ),
                                     ),
-                                  );
-                                }
-                              },
-                              onDelete: () => cubit.deleteFromSlot(slotIndex),
+                                  ),
+                                  FocusableWidget(
+                                    onSelect: () => context
+                                        .read<SlideshowSectionCubit>()
+                                        .clearError(),
+                                    builder: (isFocused) => Icon(
+                                      Icons.close,
+                                      color: isFocused
+                                          ? IslamicColors.goldAmber
+                                          : IslamicColors.textSecondary,
+                                      size: 20.sp,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          );
-                        }),
-                      ],
+                            SizedBox(height: 12.h),
+                          ],
+
+                          // ─── Indikator loading saat operasi berjalan ────── //
+                          if (slideshowState.isBusy)
+                            Padding(
+                              padding: EdgeInsets.only(bottom: 12.h),
+                              child: LinearProgressIndicator(
+                                color: IslamicColors.goldAmber,
+                                backgroundColor: IslamicColors.glassWhite,
+                              ),
+                            ),
+
+                          // ─── 3 Slot Gambar (TASK-035) ────────────────────── //
+                          ...List.generate(3, (i) {
+                            final slotIndex = i + 1;
+                            final image = slideshowState.images
+                                .where((img) => img.slotIndex == slotIndex)
+                                .firstOrNull;
+                            return Padding(
+                              padding: EdgeInsets.only(bottom: 16.h),
+                              child: _SlotCard(
+                                slotIndex: slotIndex,
+                                image: image,
+                                isBusy: slideshowState.isBusy,
+                                onImport: () => cubit.importIntoSlot(slotIndex),
+                                onReplace: () => cubit.replaceSlot(slotIndex),
+                                onPreview: () {
+                                  if (image != null) {
+                                    Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) =>
+                                            SlideshowPreviewPage(image: image),
+                                      ),
+                                    );
+                                  }
+                                },
+                                onDelete: () => cubit.deleteFromSlot(slotIndex),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
                     ),
                   ),
                 ),

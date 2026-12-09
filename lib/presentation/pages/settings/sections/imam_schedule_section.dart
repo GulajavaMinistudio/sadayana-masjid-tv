@@ -16,6 +16,7 @@ import '../../../cubits/settings/settings_cubit.dart';
 import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/dpad_stepper.dart';
 import '../../../widgets/focusable_widget.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TASK-027 — Section wrapper: BlocProvider<ImamScheduleCubit> lokal
@@ -29,7 +30,9 @@ import '../../../widgets/focusable_widget.dart';
 ///
 /// Ref: TASK-027 through TASK-035 (Phase 7 — Jadwal Imam Sholat Berjamaah)
 class ImamScheduleSection extends StatelessWidget {
-  const ImamScheduleSection({super.key});
+  final bool? isWebOverride;
+
+  const ImamScheduleSection({super.key, this.isWebOverride});
 
   @override
   Widget build(BuildContext context) {
@@ -39,7 +42,7 @@ class ImamScheduleSection extends StatelessWidget {
         scheduleRepository: ctx.read<ImamScheduleRepository>(),
         displayStateCubit: ctx.read<DisplayStateCubit>(),
       )..loadAll(),
-      child: const _ImamScheduleSectionContent(),
+      child: _ImamScheduleSectionContent(isWebOverride: isWebOverride),
     );
   }
 }
@@ -49,7 +52,9 @@ class ImamScheduleSection extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class _ImamScheduleSectionContent extends StatefulWidget {
-  const _ImamScheduleSectionContent();
+  final bool? isWebOverride;
+
+  const _ImamScheduleSectionContent({this.isWebOverride});
 
   @override
   State<_ImamScheduleSectionContent> createState() =>
@@ -105,90 +110,101 @@ class _ImamScheduleSectionContentState
 
             // Seluruh konten di bawah dinonaktifkan saat toggle OFF
             Expanded(
-              child: SingleChildScrollView(
-                child: ExcludeFocus(
-                  excluding: !enabled,
-                  child: IgnorePointer(
-                    ignoring: !enabled,
-                    child: Opacity(
-                      opacity: enabled ? 1.0 : 0.4,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // TASK-031, 032: DPadStepper konfigurasi tampilan
-                          _buildConfigBlock(settings, settingsCubit),
-                          SizedBox(height: 50.h),
+              child: TvScrollableArea(
+                layout: TvScrollControlLayout.sideRail,
+                isWebOverride: widget.isWebOverride,
+                builder: (context, controller) => SingleChildScrollView(
+                  controller: controller,
+                  child: ExcludeFocus(
+                    excluding: !enabled,
+                    child: IgnorePointer(
+                      ignoring: !enabled,
+                      child: Opacity(
+                        opacity: enabled ? 1.0 : 0.4,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // TASK-031, 032: DPadStepper konfigurasi tampilan
+                            _buildConfigBlock(settings, settingsCubit),
+                            SizedBox(height: 50.h),
 
-                          // TASK-033: DPadStepper jam aktif (4 stepper, Column)
-                          _buildJamAktifBlock(settings, settingsCubit),
-                          SizedBox(height: 16.h),
-                          Divider(color: IslamicColors.glassBorder, height: 1),
-                          SizedBox(height: 16.h),
+                            // TASK-033: DPadStepper jam aktif (4 stepper, Column)
+                            _buildJamAktifBlock(settings, settingsCubit),
+                            SizedBox(height: 16.h),
+                            Divider(
+                              color: IslamicColors.glassBorder,
+                              height: 1,
+                            ),
+                            SizedBox(height: 16.h),
 
-                          // TASK-030: Toggle kunci jadwal + Area CRUD
-                          // hasImams: kunci hanya boleh aktif jika ada imam terdaftar
-                          // effectiveLocked: lock hanya berlaku jika ada data imam
-                          BlocBuilder<ImamScheduleCubit, ImamScheduleState>(
-                            builder: (context, imamState) {
-                              final hasImams =
-                                  imamState is ImamScheduleLoaded &&
-                                  imamState.imams.isNotEmpty;
-                              final effectiveLocked = locked && hasImams;
+                            // TASK-030: Toggle kunci jadwal + Area CRUD
+                            // hasImams: kunci hanya boleh aktif jika ada imam terdaftar
+                            // effectiveLocked: lock hanya berlaku jika ada data imam
+                            BlocBuilder<ImamScheduleCubit, ImamScheduleState>(
+                              builder: (context, imamState) {
+                                final hasImams =
+                                    imamState is ImamScheduleLoaded &&
+                                    imamState.imams.isNotEmpty;
+                                final effectiveLocked = locked && hasImams;
 
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  _buildToggleLocked(
-                                    settings,
-                                    settingsCubit,
-                                    canLock: hasImams,
-                                  ),
-                                  SizedBox(height: 16.h),
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildToggleLocked(
+                                      settings,
+                                      settingsCubit,
+                                      canLock: hasImams,
+                                    ),
+                                    SizedBox(height: 16.h),
 
-                                  // Area CRUD — dinonaktifkan hanya jika terkunci
-                                  // DAN ada data imam yang perlu dilindungi
-                                  ExcludeFocus(
-                                    excluding: effectiveLocked,
-                                    child: IgnorePointer(
-                                      ignoring: effectiveLocked,
-                                      child: Opacity(
-                                        opacity: effectiveLocked ? 0.4 : 1.0,
-                                        child: () {
-                                          if (imamState
-                                                  is ImamScheduleInitial ||
-                                              imamState
-                                                  is ImamScheduleLoading) {
-                                            return const Center(
-                                              child: Padding(
-                                                padding: EdgeInsets.all(24),
-                                                child:
-                                                    CircularProgressIndicator(),
-                                              ),
-                                            );
-                                          }
-                                          if (imamState is ImamScheduleError) {
-                                            return _buildError(
-                                              context,
-                                              imamState.message,
-                                            );
-                                          }
-                                          if (imamState is ImamScheduleLoaded) {
-                                            return _buildCrudContent(
-                                              context,
-                                              imamState,
-                                              context.read<ImamScheduleCubit>(),
-                                            );
-                                          }
-                                          return const SizedBox.shrink();
-                                        }(),
+                                    // Area CRUD — dinonaktifkan hanya jika terkunci
+                                    // DAN ada data imam yang perlu dilindungi
+                                    ExcludeFocus(
+                                      excluding: effectiveLocked,
+                                      child: IgnorePointer(
+                                        ignoring: effectiveLocked,
+                                        child: Opacity(
+                                          opacity: effectiveLocked ? 0.4 : 1.0,
+                                          child: () {
+                                            if (imamState
+                                                    is ImamScheduleInitial ||
+                                                imamState
+                                                    is ImamScheduleLoading) {
+                                              return const Center(
+                                                child: Padding(
+                                                  padding: EdgeInsets.all(24),
+                                                  child:
+                                                      CircularProgressIndicator(),
+                                                ),
+                                              );
+                                            }
+                                            if (imamState
+                                                is ImamScheduleError) {
+                                              return _buildError(
+                                                context,
+                                                imamState.message,
+                                              );
+                                            }
+                                            if (imamState
+                                                is ImamScheduleLoaded) {
+                                              return _buildCrudContent(
+                                                context,
+                                                imamState,
+                                                context
+                                                    .read<ImamScheduleCubit>(),
+                                              );
+                                            }
+                                            return const SizedBox.shrink();
+                                          }(),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                        ],
+                                  ],
+                                );
+                              },
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -863,6 +879,7 @@ class _ImamScheduleSectionContentState
         dayName: _dayNames[slot.dayOfWeek]!,
         imams: imams,
         currentImamId: currentId,
+        isWebOverride: widget.isWebOverride,
         onPick: (selectedId) => cubit.setSchedule(
           dayOfWeek: slot.dayOfWeek,
           prayerName: slot.prayerName,
@@ -1265,12 +1282,13 @@ class _ImamNameDialogState extends State<_ImamNameDialog> {
 /// Dialog pemilih imam untuk satu slot jadwal.
 ///
 /// Menampilkan daftar imam + opsi "Kosongkan" di posisi teratas.
-class _ImamPickerDialog extends StatelessWidget {
+class _ImamPickerDialog extends StatefulWidget {
   final String prayerLabel;
   final String dayName;
   final List<Imam> imams;
   final int? currentImamId;
   final ValueChanged<int?> onPick;
+  final bool? isWebOverride;
 
   const _ImamPickerDialog({
     required this.prayerLabel,
@@ -1278,10 +1296,56 @@ class _ImamPickerDialog extends StatelessWidget {
     required this.imams,
     required this.currentImamId,
     required this.onPick,
+    this.isWebOverride,
   });
 
   @override
+  State<_ImamPickerDialog> createState() => _ImamPickerDialogState();
+}
+
+class _ImamPickerDialogState extends State<_ImamPickerDialog> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _scheduleInitialJump();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _scheduleInitialJump() {
+    final currentId = widget.currentImamId;
+    if (currentId == null || widget.imams.isEmpty) return;
+
+    final imamIndex = widget.imams.indexWhere((i) => i.id == currentId);
+    if (imamIndex < 0) return;
+    // +1 accounts for the leading "— Kosongkan —" option at index 0.
+    final selectedRowIndex = imamIndex + 1;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          !_scrollController.hasClients ||
+          _scrollController.positions.length != 1) {
+        return;
+      }
+      final rowHeight = 76.h;
+      final totalRows = widget.imams.length + 1;
+      final maxExtent = _scrollController.position.maxScrollExtent;
+      final targetIndex = (selectedRowIndex - 2).clamp(0, totalRows - 1);
+      final targetOffset = (targetIndex * rowHeight).clamp(0.0, maxExtent);
+      _scrollController.jumpTo(targetOffset);
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final itemExtent = 76.h;
+
     return Dialog(
       backgroundColor: IslamicColors.surfaceDark,
       insetPadding: EdgeInsets.symmetric(horizontal: 32.w, vertical: 32.h),
@@ -1297,50 +1361,58 @@ class _ImamPickerDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Pilih $prayerLabel', style: IslamicTypography.heading()),
+              Text(
+                'Pilih ${widget.prayerLabel}',
+                style: IslamicTypography.heading(),
+              ),
               SizedBox(height: 4.h),
               Text(
-                dayName,
+                widget.dayName,
                 style: IslamicTypography.caption(
                   color: IslamicColors.textSecondary,
                 ).copyWith(fontSize: 32.sp, fontWeight: FontWeight.w600),
               ),
               SizedBox(height: 16.h),
               Flexible(
-                child: ListView(
+                child: TvScrollableArea(
+                  controller: _scrollController,
+                  layout: TvScrollControlLayout.footerBar,
                   shrinkWrap: true,
-                  children: [
-                    // Opsi kosongkan slot
-                    _ImamPickerItem(
-                      name: '— Kosongkan —',
-                      isSelected: currentImamId == null,
-                      isDestructive: true,
-                      autofocus: currentImamId == null,
-                      onSelect: () {
-                        onPick(null);
-                        Navigator.of(context).pop();
-                      },
-                    ),
-                    ...imams.map(
-                      (imam) => _ImamPickerItem(
+                  isWebOverride: widget.isWebOverride,
+                  trailingFooterWidget: _DialogButton(
+                    label: 'Batal',
+                    onSelect: () => Navigator.of(context).pop(),
+                  ),
+                  builder: (context, controller) => ListView.builder(
+                    controller: controller,
+                    shrinkWrap: true,
+                    itemExtent: itemExtent,
+                    itemCount: widget.imams.length + 1,
+                    itemBuilder: (context, index) {
+                      if (index == 0) {
+                        return _ImamPickerItem(
+                          name: '— Kosongkan —',
+                          isSelected: widget.currentImamId == null,
+                          isDestructive: true,
+                          autofocus: widget.currentImamId == null,
+                          onSelect: () {
+                            widget.onPick(null);
+                            Navigator.of(context).pop();
+                          },
+                        );
+                      }
+                      final imam = widget.imams[index - 1];
+                      return _ImamPickerItem(
                         name: imam.name,
-                        isSelected: currentImamId == imam.id,
-                        autofocus: currentImamId == imam.id,
+                        isSelected: widget.currentImamId == imam.id,
+                        autofocus: widget.currentImamId == imam.id,
                         onSelect: () {
-                          onPick(imam.id);
+                          widget.onPick(imam.id);
                           Navigator.of(context).pop();
                         },
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(height: 12.h),
-              Align(
-                alignment: Alignment.centerRight,
-                child: _DialogButton(
-                  label: 'Batal',
-                  onSelect: () => Navigator.of(context).pop(),
+                      );
+                    },
+                  ),
                 ),
               ),
             ],
@@ -1396,6 +1468,8 @@ class _ImamPickerItem extends StatelessWidget {
               Expanded(
                 child: Text(
                   name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: IslamicTypography.body(
                     color: isDestructive
                         ? IslamicColors.error

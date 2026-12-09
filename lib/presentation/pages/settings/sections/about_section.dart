@@ -6,6 +6,7 @@ import '../../../../core/app_version.dart';
 import '../../../../core/theme/islamic_colors.dart';
 import '../../../../core/theme/islamic_typography.dart';
 import '../../../widgets/glassmorphism_card.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 // ---------------------------------------------------------------------------
 // _AppInfo — Konstanta statis informasi aplikasi dan developer
@@ -52,7 +53,9 @@ class _AppInfo {
 ///
 /// Ref: Plan feature-about-page-1.md TASK-001 s.d. TASK-008
 class AboutSection extends StatefulWidget {
-  const AboutSection({super.key});
+  final bool? isWebOverride;
+
+  const AboutSection({super.key, this.isWebOverride});
 
   @override
   State<AboutSection> createState() => _AboutSectionState();
@@ -103,23 +106,28 @@ class _AboutSectionState extends State<AboutSection> {
     return Focus(
       autofocus: true,
       onKeyEvent: _handleKeyEvent,
-      child: SingleChildScrollView(
+      child: TvScrollableArea(
         controller: _scrollController,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Header — TASK-004
-            Text('Tentang Aplikasi', style: IslamicTypography.heading()),
-            SizedBox(height: 24.h),
+        layout: TvScrollControlLayout.sideRail,
+        isWebOverride: widget.isWebOverride,
+        builder: (context, controller) => SingleChildScrollView(
+          controller: controller,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Header — TASK-004
+              Text('Tentang Aplikasi', style: IslamicTypography.heading()),
+              SizedBox(height: 24.h),
 
-            // Card 1: Informasi Aplikasi — TASK-005 s.d. TASK-007
-            _buildAppInfoCard(),
-            SizedBox(height: 24.h),
+              // Card 1: Informasi Aplikasi — TASK-005 s.d. TASK-007
+              _buildAppInfoCard(),
+              SizedBox(height: 24.h),
 
-            // Card 2: Informasi Developer — TASK-008
-            _buildDeveloperCard(),
-            SizedBox(height: 32.h),
-          ],
+              // Card 2: Informasi Developer — TASK-008
+              _buildDeveloperCard(),
+              SizedBox(height: 32.h),
+            ],
+          ),
         ),
       ),
     );

@@ -12,6 +12,7 @@ import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/checklist_item_widget.dart';
 import '../../../widgets/dpad_stepper.dart';
 import '../../../widgets/focusable_widget.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 import '../../wisdom_preview_page.dart';
 
 /// Section pengaturan Kata Mutiara Islam.
@@ -22,7 +23,9 @@ import '../../wisdom_preview_page.dart';
 ///
 /// Ref: Plan feature-wisdom-quote-1.md Phase 11 (TASK-044 s.d. TASK-053)
 class WisdomQuoteSection extends StatefulWidget {
-  const WisdomQuoteSection({super.key});
+  final bool? isWebOverride;
+
+  const WisdomQuoteSection({super.key, this.isWebOverride});
 
   @override
   State<WisdomQuoteSection> createState() => _WisdomQuoteSectionState();
@@ -131,198 +134,205 @@ class _WisdomQuoteSectionState extends State<WisdomQuoteSection> {
             ),
             SizedBox(height: 24.h),
 
-            // ─── Config area (disabled when toggle off) ───────────────────── //
+            // ─── Config area (disabled when toggle off; scrollable stays operable) ─ //
             Expanded(
-              child: ExcludeFocus(
-                excluding: !settings.isWisdomEnabled,
-                child: IgnorePointer(
-                  ignoring: !settings.isWisdomEnabled,
-                  child: Opacity(
-                    opacity: settings.isWisdomEnabled ? 1.0 : 0.4,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Interval tampil — TASK-047
-                          DPadStepper(
-                            label: 'Tampil Setiap',
-                            value: settings.wisdomIntervalMinutes,
-                            minValue: 5,
-                            maxValue: 30,
-                            step: 5,
-                            suffix: 'menit',
-                            onChanged: cubit.updateWisdomIntervalMinutes,
-                          ),
-                          SizedBox(height: 16.h),
-
-                          // Durasi tampil — TASK-048
-                          DPadStepper(
-                            label: 'Lama Tampil',
-                            value: settings.wisdomDurationMinutes,
-                            minValue: 1,
-                            maxValue: 10,
-                            suffix: 'menit',
-                            onChanged: cubit.updateWisdomDurationMinutes,
-                          ),
-                          SizedBox(height: 24.h),
-
-                          Divider(color: IslamicColors.glassBorder),
-                          SizedBox(height: 16.h),
-
-                          // Jam Aktif label
-                          Text(
-                            'Jam Aktif',
-                            style: IslamicTypography.body(
-                              color: IslamicColors.textSecondary,
+              child: TvScrollableArea(
+                layout: TvScrollControlLayout.sideRail,
+                isWebOverride: widget.isWebOverride,
+                builder: (context, controller) => SingleChildScrollView(
+                  controller: controller,
+                  child: ExcludeFocus(
+                    excluding: !settings.isWisdomEnabled,
+                    child: IgnorePointer(
+                      ignoring: !settings.isWisdomEnabled,
+                      child: Opacity(
+                        opacity: settings.isWisdomEnabled ? 1.0 : 0.4,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Interval tampil — TASK-047
+                            DPadStepper(
+                              label: 'Tampil Setiap',
+                              value: settings.wisdomIntervalMinutes,
+                              minValue: 5,
+                              maxValue: 30,
+                              step: 5,
+                              suffix: 'menit',
+                              onChanged: cubit.updateWisdomIntervalMinutes,
                             ),
-                          ),
-                          SizedBox(height: 12.h),
+                            SizedBox(height: 16.h),
 
-                          // Jam mulai — TASK-049
-                          DPadStepper(
-                            label: 'Dari Jam',
-                            value: settings.wisdomStartHour,
-                            minValue: 0,
-                            maxValue: 23,
-                            suffix: '',
-                            onChanged: cubit.updateWisdomStartHour,
-                          ),
-                          SizedBox(height: 12.h),
-                          DPadStepper(
-                            label: 'Menit Mulai',
-                            value: settings.wisdomStartMinute,
-                            minValue: 0,
-                            maxValue: 59,
-                            step: 5,
-                            suffix: '',
-                            onChanged: cubit.updateWisdomStartMinute,
-                          ),
-                          SizedBox(height: 16.h),
-
-                          // Jam selesai — TASK-049
-                          DPadStepper(
-                            label: 'Sampai Jam',
-                            value: settings.wisdomEndHour,
-                            minValue: 0,
-                            maxValue: 23,
-                            suffix: '',
-                            onChanged: cubit.updateWisdomEndHour,
-                          ),
-                          SizedBox(height: 12.h),
-                          DPadStepper(
-                            label: 'Menit Selesai',
-                            value: settings.wisdomEndMinute,
-                            minValue: 0,
-                            maxValue: 59,
-                            step: 5,
-                            suffix: '',
-                            onChanged: cubit.updateWisdomEndMinute,
-                          ),
-                          SizedBox(height: 24.h),
-
-                          Divider(color: IslamicColors.glassBorder),
-                          SizedBox(height: 16.h),
-
-                          // Mode tampil (Urut / Acak) — TASK-050
-                          Text(
-                            'Mode Tampil',
-                            style: IslamicTypography.body(
-                              color: IslamicColors.textSecondary,
+                            // Durasi tampil — TASK-048
+                            DPadStepper(
+                              label: 'Lama Tampil',
+                              value: settings.wisdomDurationMinutes,
+                              minValue: 1,
+                              maxValue: 10,
+                              suffix: 'menit',
+                              onChanged: cubit.updateWisdomDurationMinutes,
                             ),
-                          ),
-                          SizedBox(height: 12.h),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _buildRadioButton(
-                                  label: 'Urut',
-                                  isActive: !settings.wisdomShuffle,
-                                  onSelect: () =>
-                                      cubit.updateWisdomShuffle(false),
-                                ),
-                              ),
-                              SizedBox(width: 16.w),
-                              Expanded(
-                                child: _buildRadioButton(
-                                  label: 'Acak',
-                                  isActive: settings.wisdomShuffle,
-                                  onSelect: () =>
-                                      cubit.updateWisdomShuffle(true),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 24.h),
+                            SizedBox(height: 24.h),
 
-                          Divider(color: IslamicColors.glassBorder),
-                          SizedBox(height: 16.h),
+                            Divider(color: IslamicColors.glassBorder),
+                            SizedBox(height: 16.h),
 
-                          // Checklist header + counter — TASK-052
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Pilih Konten',
-                                style: IslamicTypography.body(
-                                  color: IslamicColors.textSecondary,
-                                ),
+                            // Jam Aktif label
+                            Text(
+                              'Jam Aktif',
+                              style: IslamicTypography.body(
+                                color: IslamicColors.textSecondary,
                               ),
-                              Text(
-                                '${settings.wisdomSelectedIds.length} item dipilih',
-                                style: IslamicTypography.caption(
-                                  color: settings.wisdomSelectedIds.isEmpty
-                                      ? IslamicColors.warning
-                                      : IslamicColors.success,
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 12.h),
+                            ),
+                            SizedBox(height: 12.h),
 
-                          // Checklist items — TASK-051
-                          if (_isLoading)
-                            Center(
-                              child: Padding(
-                                padding: EdgeInsets.symmetric(vertical: 24.h),
-                                child: CircularProgressIndicator(
-                                  color: IslamicColors.goldAmber,
-                                ),
+                            // Jam mulai — TASK-049
+                            DPadStepper(
+                              label: 'Dari Jam',
+                              value: settings.wisdomStartHour,
+                              minValue: 0,
+                              maxValue: 23,
+                              suffix: '',
+                              onChanged: cubit.updateWisdomStartHour,
+                            ),
+                            SizedBox(height: 12.h),
+                            DPadStepper(
+                              label: 'Menit Mulai',
+                              value: settings.wisdomStartMinute,
+                              minValue: 0,
+                              maxValue: 59,
+                              step: 5,
+                              suffix: '',
+                              onChanged: cubit.updateWisdomStartMinute,
+                            ),
+                            SizedBox(height: 16.h),
+
+                            // Jam selesai — TASK-049
+                            DPadStepper(
+                              label: 'Sampai Jam',
+                              value: settings.wisdomEndHour,
+                              minValue: 0,
+                              maxValue: 23,
+                              suffix: '',
+                              onChanged: cubit.updateWisdomEndHour,
+                            ),
+                            SizedBox(height: 12.h),
+                            DPadStepper(
+                              label: 'Menit Selesai',
+                              value: settings.wisdomEndMinute,
+                              minValue: 0,
+                              maxValue: 59,
+                              step: 5,
+                              suffix: '',
+                              onChanged: cubit.updateWisdomEndMinute,
+                            ),
+                            SizedBox(height: 24.h),
+
+                            Divider(color: IslamicColors.glassBorder),
+                            SizedBox(height: 16.h),
+
+                            // Mode tampil (Urut / Acak) — TASK-050
+                            Text(
+                              'Mode Tampil',
+                              style: IslamicTypography.body(
+                                color: IslamicColors.textSecondary,
                               ),
-                            )
-                          else
-                            Column(
-                              children: _allQuotes.map((quote) {
-                                final isChecked = settings.wisdomSelectedIds
-                                    .contains(quote.id);
-                                return Padding(
-                                  padding: EdgeInsets.only(bottom: 8.h),
-                                  child: ChecklistItemWidget(
-                                    id: quote.id,
-                                    type: quote.type,
-                                    label: quote.label,
-                                    translationText: quote.translationText,
-                                    isChecked: isChecked,
-                                    onChanged: (checked) {
-                                      final updatedIds = List<String>.from(
-                                        settings.wisdomSelectedIds,
-                                      );
-                                      if (checked) {
-                                        updatedIds.add(quote.id);
-                                      } else {
-                                        updatedIds.remove(quote.id);
-                                      }
-                                      cubit.updateWisdomSelectedIds(updatedIds);
-                                    },
+                            ),
+                            SizedBox(height: 12.h),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _buildRadioButton(
+                                    label: 'Urut',
+                                    isActive: !settings.wisdomShuffle,
+                                    onSelect: () =>
+                                        cubit.updateWisdomShuffle(false),
                                   ),
-                                );
-                              }).toList(),
+                                ),
+                                SizedBox(width: 16.w),
+                                Expanded(
+                                  child: _buildRadioButton(
+                                    label: 'Acak',
+                                    isActive: settings.wisdomShuffle,
+                                    onSelect: () =>
+                                        cubit.updateWisdomShuffle(true),
+                                  ),
+                                ),
+                              ],
                             ),
-                          SizedBox(height: 24.h),
+                            SizedBox(height: 24.h),
 
-                          // Tombol Pratinjau — TASK-053
-                          _buildPreviewButton(context, settings),
-                          SizedBox(height: 32.h),
-                        ],
+                            Divider(color: IslamicColors.glassBorder),
+                            SizedBox(height: 16.h),
+
+                            // Checklist header + counter — TASK-052
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Pilih Konten',
+                                  style: IslamicTypography.body(
+                                    color: IslamicColors.textSecondary,
+                                  ),
+                                ),
+                                Text(
+                                  '${settings.wisdomSelectedIds.length} item dipilih',
+                                  style: IslamicTypography.caption(
+                                    color: settings.wisdomSelectedIds.isEmpty
+                                        ? IslamicColors.warning
+                                        : IslamicColors.success,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            SizedBox(height: 12.h),
+
+                            // Checklist items — TASK-051
+                            if (_isLoading)
+                              Center(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 24.h),
+                                  child: CircularProgressIndicator(
+                                    color: IslamicColors.goldAmber,
+                                  ),
+                                ),
+                              )
+                            else
+                              Column(
+                                children: _allQuotes.map((quote) {
+                                  final isChecked = settings.wisdomSelectedIds
+                                      .contains(quote.id);
+                                  return Padding(
+                                    padding: EdgeInsets.only(bottom: 8.h),
+                                    child: ChecklistItemWidget(
+                                      id: quote.id,
+                                      type: quote.type,
+                                      label: quote.label,
+                                      translationText: quote.translationText,
+                                      isChecked: isChecked,
+                                      onChanged: (checked) {
+                                        final updatedIds = List<String>.from(
+                                          settings.wisdomSelectedIds,
+                                        );
+                                        if (checked) {
+                                          updatedIds.add(quote.id);
+                                        } else {
+                                          updatedIds.remove(quote.id);
+                                        }
+                                        cubit.updateWisdomSelectedIds(
+                                          updatedIds,
+                                        );
+                                      },
+                                    ),
+                                  );
+                                }).toList(),
+                              ),
+                            SizedBox(height: 24.h),
+
+                            // Tombol Pratinjau — TASK-053
+                            _buildPreviewButton(context, settings),
+                            SizedBox(height: 32.h),
+                          ],
+                        ),
                       ),
                     ),
                   ),

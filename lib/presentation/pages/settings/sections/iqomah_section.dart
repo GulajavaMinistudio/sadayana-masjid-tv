@@ -9,9 +9,12 @@ import '../../../../core/theme/islamic_colors.dart';
 import '../../../cubits/settings/settings_cubit.dart';
 import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/dpad_stepper.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 class IqomahSection extends StatelessWidget {
-  const IqomahSection({super.key});
+  final bool? isWebOverride;
+
+  const IqomahSection({super.key, this.isWebOverride});
 
   @override
   Widget build(BuildContext context) {
@@ -37,21 +40,26 @@ class IqomahSection extends StatelessWidget {
             ),
             SizedBox(height: 32.h),
             Expanded(
-              child: ListView(
-                children: [
-                  _buildStepper('Subuh', settings.iqomahSubuh, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Dzuhur', settings.iqomahDzuhur, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper("Jum'at", settings.iqomahJumat, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Ashar', settings.iqomahAshar, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Maghrib', settings.iqomahMaghrib, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Isya', settings.iqomahIsya, cubit),
-                  SizedBox(height: 32.h), // padding at bottom
-                ],
+              child: TvScrollableArea(
+                layout: TvScrollControlLayout.sideRail,
+                isWebOverride: isWebOverride,
+                builder: (context, controller) => ListView(
+                  controller: controller,
+                  children: [
+                    _buildStepper('Subuh', settings.iqomahSubuh, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Dzuhur', settings.iqomahDzuhur, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper("Jum'at", settings.iqomahJumat, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Ashar', settings.iqomahAshar, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Maghrib', settings.iqomahMaghrib, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Isya', settings.iqomahIsya, cubit),
+                    SizedBox(height: 32.h), // padding at bottom
+                  ],
+                ),
               ),
             ),
           ],

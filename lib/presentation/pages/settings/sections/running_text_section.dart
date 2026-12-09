@@ -9,9 +9,12 @@ import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/running_text_widget.dart';
 import '../../../widgets/focusable_widget.dart';
 import '../../../widgets/focusable_text_field.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 class RunningTextSection extends StatefulWidget {
-  const RunningTextSection({super.key});
+  final bool? isWebOverride;
+
+  const RunningTextSection({super.key, this.isWebOverride});
 
   @override
   State<RunningTextSection> createState() => _RunningTextSectionState();
@@ -60,115 +63,120 @@ class _RunningTextSectionState extends State<RunningTextSection> {
           _controller.text = settings.runningText;
         }
 
-        return SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Running Text', style: IslamicTypography.heading()),
-              SizedBox(height: 8.h),
-              Text(
-                'Teks berjalan yang akan ditampilkan di bagian bawah layar masjid. Anda dapat menggunakan keyboard virtual atau fisik.',
-                style: IslamicTypography.subtitle(
-                  color: IslamicColors.textSecondary,
-                ),
-              ),
-              SizedBox(height: 32.h),
-
-              // Preview Area
-              Text('Preview:', style: IslamicTypography.title()),
-              SizedBox(height: 16.h),
-              Container(
-                height: 60.h,
-                decoration: BoxDecoration(
-                  color: IslamicColors.surfaceDark,
-                  borderRadius: BorderRadius.circular(12.r),
-                  border: Border.all(
-                    color: IslamicColors.glassBorder,
-                    width: 1,
+        return TvScrollableArea(
+          layout: TvScrollControlLayout.sideRail,
+          isWebOverride: widget.isWebOverride,
+          builder: (context, controller) => SingleChildScrollView(
+            controller: controller,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Running Text', style: IslamicTypography.heading()),
+                SizedBox(height: 8.h),
+                Text(
+                  'Teks berjalan yang akan ditampilkan di bagian bawah layar masjid. Anda dapat menggunakan keyboard virtual atau fisik.',
+                  style: IslamicTypography.subtitle(
+                    color: IslamicColors.textSecondary,
                   ),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12.r),
-                  child: RunningTextWidget(
-                    text: _controller.text.isEmpty
-                        ? settings.runningText
-                        : _controller.text,
-                    showBackground: false,
-                  ),
-                ),
-              ),
+                SizedBox(height: 32.h),
 
-              SizedBox(height: 32.h),
-
-              // Input TextField
-              FocusableTextField(
-                controller: _controller,
-                hintText: 'Masukkan teks berjalan...',
-                maxLines: 4,
-                minLines: 1,
-                onChanged: (val) {
-                  setState(() {});
-                },
-                onSubmitted: (val) {
-                  cubit.updateRunningText(val);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Running Text tersimpan: $val'),
-                      backgroundColor: IslamicColors.success,
-                      duration: const Duration(seconds: 2),
+                // Preview Area
+                Text('Preview:', style: IslamicTypography.title()),
+                SizedBox(height: 16.h),
+                Container(
+                  height: 60.h,
+                  decoration: BoxDecoration(
+                    color: IslamicColors.surfaceDark,
+                    borderRadius: BorderRadius.circular(12.r),
+                    border: Border.all(
+                      color: IslamicColors.glassBorder,
+                      width: 1,
                     ),
-                  );
-                },
-              ),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(12.r),
+                    child: RunningTextWidget(
+                      text: _controller.text.isEmpty
+                          ? settings.runningText
+                          : _controller.text,
+                      showBackground: false,
+                    ),
+                  ),
+                ),
 
-              SizedBox(height: 24.h),
+                SizedBox(height: 32.h),
 
-              Align(
-                alignment: Alignment.centerRight,
-                child: FocusableWidget(
-                  onSelect: () {
-                    cubit.updateRunningText(_controller.text);
+                // Input TextField
+                FocusableTextField(
+                  controller: _controller,
+                  hintText: 'Masukkan teks berjalan...',
+                  maxLines: 4,
+                  minLines: 1,
+                  onChanged: (val) {
+                    setState(() {});
+                  },
+                  onSubmitted: (val) {
+                    cubit.updateRunningText(val);
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text(
-                          'Running Text berhasil disimpan.',
-                          style: IslamicTypography.body(
-                            color: IslamicColors.surfaceDark,
-                          ),
-                        ),
+                        content: Text('Running Text tersimpan: $val'),
                         backgroundColor: IslamicColors.success,
-                      ),
-                    );
-                  },
-                  builder: (isFocused) {
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      alignment: Alignment.center,
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 24.w,
-                        vertical: 12.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: IslamicColors.primaryTeal,
-                        borderRadius: BorderRadius.circular(12.r),
-                        border: Border.all(
-                          color: isFocused
-                              ? IslamicColors.goldAmber
-                              : IslamicColors.primaryTeal,
-                          width: isFocused ? 2.0 : 1.0,
-                        ),
-                      ),
-                      child: Text(
-                        'Simpan',
-                        style: IslamicTypography.title(
-                          color: IslamicColors.textPrimary,
-                        ),
+                        duration: const Duration(seconds: 2),
                       ),
                     );
                   },
                 ),
-              ),
-            ],
+
+                SizedBox(height: 24.h),
+
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FocusableWidget(
+                    onSelect: () {
+                      cubit.updateRunningText(_controller.text);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(
+                            'Running Text berhasil disimpan.',
+                            style: IslamicTypography.body(
+                              color: IslamicColors.surfaceDark,
+                            ),
+                          ),
+                          backgroundColor: IslamicColors.success,
+                        ),
+                      );
+                    },
+                    builder: (isFocused) {
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        alignment: Alignment.center,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 24.w,
+                          vertical: 12.h,
+                        ),
+                        decoration: BoxDecoration(
+                          color: IslamicColors.primaryTeal,
+                          borderRadius: BorderRadius.circular(12.r),
+                          border: Border.all(
+                            color: isFocused
+                                ? IslamicColors.goldAmber
+                                : IslamicColors.primaryTeal,
+                            width: isFocused ? 2.0 : 1.0,
+                          ),
+                        ),
+                        child: Text(
+                          'Simpan',
+                          style: IslamicTypography.title(
+                            color: IslamicColors.textPrimary,
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

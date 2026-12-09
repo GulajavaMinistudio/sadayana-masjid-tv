@@ -90,6 +90,29 @@ class IslamicTheme {
       ),
 
       // -----------------------------------------------------------------------
+      // ScrollbarTheme — interactive glassmorphism scrollbar for TV & Web
+      // -----------------------------------------------------------------------
+      scrollbarTheme: ScrollbarThemeData(
+        interactive: true,
+        thickness: WidgetStatePropertyAll<double>(8.w),
+        radius: Radius.circular(8.r),
+        minThumbLength: 48.h,
+        thumbColor: WidgetStateProperty.resolveWith<Color?>((states) {
+          if (states.contains(WidgetState.dragged) ||
+              states.contains(WidgetState.hovered)) {
+            return IslamicColors.goldAmber;
+          }
+          return IslamicColors.goldAmber.withValues(alpha: 0.55);
+        }),
+        trackColor: WidgetStatePropertyAll<Color>(
+          IslamicColors.glassWhite.withValues(alpha: 0.4),
+        ),
+        trackBorderColor: const WidgetStatePropertyAll<Color>(
+          IslamicColors.glassBorder,
+        ),
+      ),
+
+      // -----------------------------------------------------------------------
       // Misc — consistent with dark Islamic theme
       // -----------------------------------------------------------------------
       dividerColor: IslamicColors.glassBorder,

@@ -9,6 +9,7 @@ import '../../../../core/theme/islamic_typography.dart';
 import '../../../cubits/settings/settings_cubit.dart';
 import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/focusable_widget.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 /// Section pengaturan Informasi Kas Masjid.
 ///
@@ -18,7 +19,9 @@ import '../../../widgets/focusable_widget.dart';
 ///
 /// Ref: Plan feature-treasury-info-1.md Phase 5 (TASK-015 s.d. TASK-022)
 class TreasurySection extends StatefulWidget {
-  const TreasurySection({super.key});
+  final bool? isWebOverride;
+
+  const TreasurySection({super.key, this.isWebOverride});
 
   @override
   State<TreasurySection> createState() => _TreasurySectionState();
@@ -124,171 +127,176 @@ class _TreasurySectionState extends State<TreasurySection> {
 
             // Scrollable content area
             Expanded(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Toggle: Aktifkan tampilan kas di layar utama — TASK-017
-                    FocusableWidget(
-                      onSelect: () {
-                        cubit.updateTreasuryEnabled(
-                          !settings.isTreasuryEnabled,
-                        );
-                      },
-                      builder: (isFocused) {
-                        return Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: 20.w,
-                            vertical: 14.h,
-                          ),
-                          decoration: BoxDecoration(
-                            color: IslamicColors.glassWhite,
-                            borderRadius: BorderRadius.circular(12.r),
-                            border: Border.all(
-                              color: isFocused
-                                  ? IslamicColors.goldAmber
-                                  : IslamicColors.glassBorder,
-                              width: isFocused ? 2.0 : 1.0,
+              child: TvScrollableArea(
+                layout: TvScrollControlLayout.sideRail,
+                isWebOverride: widget.isWebOverride,
+                builder: (context, controller) => SingleChildScrollView(
+                  controller: controller,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Toggle: Aktifkan tampilan kas di layar utama — TASK-017
+                      FocusableWidget(
+                        onSelect: () {
+                          cubit.updateTreasuryEnabled(
+                            !settings.isTreasuryEnabled,
+                          );
+                        },
+                        builder: (isFocused) {
+                          return Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 20.w,
+                              vertical: 14.h,
                             ),
-                          ),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Tampilkan Info Kas di Layar Utama',
-                                style: IslamicTypography.body(
-                                  color: IslamicColors.textPrimary,
+                            decoration: BoxDecoration(
+                              color: IslamicColors.glassWhite,
+                              borderRadius: BorderRadius.circular(12.r),
+                              border: Border.all(
+                                color: isFocused
+                                    ? IslamicColors.goldAmber
+                                    : IslamicColors.glassBorder,
+                                width: isFocused ? 2.0 : 1.0,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Tampilkan Info Kas di Layar Utama',
+                                  style: IslamicTypography.body(
+                                    color: IslamicColors.textPrimary,
+                                  ),
                                 ),
-                              ),
-                              Switch.adaptive(
-                                value: settings.isTreasuryEnabled,
-                                onChanged: (val) =>
-                                    cubit.updateTreasuryEnabled(val),
-                                activeThumbColor: IslamicColors.goldAmber,
-                                activeTrackColor: IslamicColors.goldAmber
-                                    .withValues(alpha: 0.5),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                    SizedBox(height: 8.h),
-                    Text(
-                      'Aktifkan untuk menampilkan informasi kas di layar utama.',
-                      style: IslamicTypography.body(
-                        color: IslamicColors.textMuted,
+                                Switch.adaptive(
+                                  value: settings.isTreasuryEnabled,
+                                  onChanged: (val) =>
+                                      cubit.updateTreasuryEnabled(val),
+                                  activeThumbColor: IslamicColors.goldAmber,
+                                  activeTrackColor: IslamicColors.goldAmber
+                                      .withValues(alpha: 0.5),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
                       ),
-                    ),
-                    SizedBox(height: 32.h),
+                      SizedBox(height: 8.h),
+                      Text(
+                        'Aktifkan untuk menampilkan informasi kas di layar utama.',
+                        style: IslamicTypography.body(
+                          color: IslamicColors.textMuted,
+                        ),
+                      ),
+                      SizedBox(height: 32.h),
 
-                    Divider(color: IslamicColors.glassBorder),
-                    SizedBox(height: 24.h),
+                      Divider(color: IslamicColors.glassBorder),
+                      SizedBox(height: 24.h),
 
-                    // Input groups — disabled (opacity 0.4) saat toggle OFF — TASK-018
-                    // ExcludeFocus: mencegah TextField mendapat fokus via D-pad
-                    // saat kas dinonaktifkan.
-                    ExcludeFocus(
-                      excluding: !settings.isTreasuryEnabled,
-                      child: IgnorePointer(
-                        ignoring: !settings.isTreasuryEnabled,
-                        child: Opacity(
-                          opacity: settings.isTreasuryEnabled ? 1.0 : 0.4,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Input Group 1: Saldo Kas — TASK-019
-                              _buildInputGroup(
-                                label: 'Saldo Kas (Rp)',
-                                icon: Icons.account_balance_wallet,
-                                iconColor: IslamicColors.goldAmber,
-                                controller: _balanceController,
-                                textFocusNode: _balanceFocusNode,
-                                onChanged: (val) {
-                                  setState(() {});
-                                  cubit.updateTreasuryBalance(
-                                    int.tryParse(val) ?? 0,
-                                  );
-                                },
-                              ),
-                              SizedBox(height: 24.h),
+                      // Input groups — disabled (opacity 0.4) saat toggle OFF — TASK-018
+                      // ExcludeFocus: mencegah TextField mendapat fokus via D-pad
+                      // saat kas dinonaktifkan.
+                      ExcludeFocus(
+                        excluding: !settings.isTreasuryEnabled,
+                        child: IgnorePointer(
+                          ignoring: !settings.isTreasuryEnabled,
+                          child: Opacity(
+                            opacity: settings.isTreasuryEnabled ? 1.0 : 0.4,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                // Input Group 1: Saldo Kas — TASK-019
+                                _buildInputGroup(
+                                  label: 'Saldo Kas (Rp)',
+                                  icon: Icons.account_balance_wallet,
+                                  iconColor: IslamicColors.goldAmber,
+                                  controller: _balanceController,
+                                  textFocusNode: _balanceFocusNode,
+                                  onChanged: (val) {
+                                    setState(() {});
+                                    cubit.updateTreasuryBalance(
+                                      int.tryParse(val) ?? 0,
+                                    );
+                                  },
+                                ),
+                                SizedBox(height: 24.h),
 
-                              // Input Group 2: Pemasukan — TASK-020
-                              _buildInputGroup(
-                                label: 'Pemasukan Periode Ini (Rp)',
-                                icon: Icons.arrow_upward,
-                                iconColor: IslamicColors.success,
-                                controller: _incomeController,
-                                textFocusNode: _incomeFocusNode,
-                                onChanged: (val) {
-                                  setState(() {});
-                                  cubit.updateTreasuryIncome(
-                                    int.tryParse(val) ?? 0,
-                                  );
-                                },
-                              ),
-                              SizedBox(height: 24.h),
+                                // Input Group 2: Pemasukan — TASK-020
+                                _buildInputGroup(
+                                  label: 'Pemasukan Periode Ini (Rp)',
+                                  icon: Icons.arrow_upward,
+                                  iconColor: IslamicColors.success,
+                                  controller: _incomeController,
+                                  textFocusNode: _incomeFocusNode,
+                                  onChanged: (val) {
+                                    setState(() {});
+                                    cubit.updateTreasuryIncome(
+                                      int.tryParse(val) ?? 0,
+                                    );
+                                  },
+                                ),
+                                SizedBox(height: 24.h),
 
-                              // Input Group 3: Pengeluaran — TASK-021
-                              _buildInputGroup(
-                                label: 'Pengeluaran Periode Ini (Rp)',
-                                icon: Icons.arrow_downward,
-                                iconColor: IslamicColors.warning,
-                                controller: _expenseController,
-                                textFocusNode: _expenseFocusNode,
-                                onChanged: (val) {
-                                  setState(() {});
-                                  cubit.updateTreasuryExpense(
-                                    int.tryParse(val) ?? 0,
-                                  );
-                                },
-                              ),
-                            ],
+                                // Input Group 3: Pengeluaran — TASK-021
+                                _buildInputGroup(
+                                  label: 'Pengeluaran Periode Ini (Rp)',
+                                  icon: Icons.arrow_downward,
+                                  iconColor: IslamicColors.warning,
+                                  controller: _expenseController,
+                                  textFocusNode: _expenseFocusNode,
+                                  onChanged: (val) {
+                                    setState(() {});
+                                    cubit.updateTreasuryExpense(
+                                      int.tryParse(val) ?? 0,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                    SizedBox(height: 32.h),
+                      SizedBox(height: 32.h),
 
-                    // Auto-save indicator
-                    if (state.isSaving)
-                      Row(
-                        children: [
-                          SizedBox(
-                            width: 16.w,
-                            height: 16.h,
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 2,
+                      // Auto-save indicator
+                      if (state.isSaving)
+                        Row(
+                          children: [
+                            SizedBox(
+                              width: 16.w,
+                              height: 16.h,
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2,
+                              ),
                             ),
-                          ),
-                          SizedBox(width: 8.w),
-                          Text(
-                            'Menyimpan...',
-                            style: IslamicTypography.body(
-                              color: IslamicColors.textMuted,
+                            SizedBox(width: 8.w),
+                            Text(
+                              'Menyimpan...',
+                              style: IslamicTypography.body(
+                                color: IslamicColors.textMuted,
+                              ),
                             ),
-                          ),
-                        ],
-                      )
-                    else if (state.lastSavedField != null)
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.check_circle,
-                            color: IslamicColors.success,
-                            size: 16.sp,
-                          ),
-                          SizedBox(width: 8.w),
-                          Text(
-                            'Tersimpan otomatis',
-                            style: IslamicTypography.body(
+                          ],
+                        )
+                      else if (state.lastSavedField != null)
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.check_circle,
                               color: IslamicColors.success,
+                              size: 16.sp,
                             ),
-                          ),
-                        ],
-                      ),
-                    SizedBox(height: 24.h),
-                  ],
+                            SizedBox(width: 8.w),
+                            Text(
+                              'Tersimpan otomatis',
+                              style: IslamicTypography.body(
+                                color: IslamicColors.success,
+                              ),
+                            ),
+                          ],
+                        ),
+                      SizedBox(height: 24.h),
+                    ],
+                  ),
                 ),
               ),
             ),

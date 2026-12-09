@@ -8,6 +8,7 @@ import '../../../core/theme/islamic_typography.dart';
 import '../../widgets/focusable_widget.dart';
 import '../../widgets/glassmorphism_card.dart';
 import '../../widgets/islamic_background.dart';
+import '../../widgets/tv_scrollable_area.dart';
 import '../../../../core/theme/tv_safe_area.dart';
 import 'sections/dhuha_section.dart';
 import 'sections/display_timing_section.dart';
@@ -55,23 +56,42 @@ class _SettingsMenuPageState extends State<SettingsMenuPage> {
     "Tentang Aplikasi",
   ];
 
-  final List<Widget> _sections = const [
-    IdentitySection(),
-    IhtiyatSection(),
-    IqomahSection(),
-    DhuhaSection(),
-    DisplayTimingSection(),
-    AlertSettingsSection(),
-    RunningTextSection(),
-    SecuritySection(),
-    TreasurySection(),
-    WisdomQuoteSection(),
-    SlideshowSection(),
-    ImamScheduleSection(),
-    MidnightModeSection(),
-    ResetSection(),
-    AboutSection(),
-  ];
+  late List<Widget> _sections;
+
+  @override
+  void initState() {
+    super.initState();
+    _sections = _buildSections();
+  }
+
+  @override
+  void didUpdateWidget(covariant SettingsMenuPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isWebOverride != widget.isWebOverride) {
+      _sections = _buildSections();
+    }
+  }
+
+  List<Widget> _buildSections() {
+    final isWeb = widget.isWebOverride;
+    return [
+      IdentitySection(isWebOverride: isWeb),
+      IhtiyatSection(isWebOverride: isWeb),
+      IqomahSection(isWebOverride: isWeb),
+      DhuhaSection(isWebOverride: isWeb),
+      DisplayTimingSection(isWebOverride: isWeb),
+      AlertSettingsSection(isWebOverride: isWeb),
+      RunningTextSection(isWebOverride: isWeb),
+      SecuritySection(isWebOverride: isWeb),
+      TreasurySection(isWebOverride: isWeb),
+      WisdomQuoteSection(isWebOverride: isWeb),
+      SlideshowSection(isWebOverride: isWeb),
+      ImamScheduleSection(isWebOverride: isWeb),
+      MidnightModeSection(isWebOverride: isWeb),
+      ResetSection(isWebOverride: isWeb),
+      AboutSection(isWebOverride: isWeb),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -120,54 +140,60 @@ class _SettingsMenuPageState extends State<SettingsMenuPage> {
 
                       // Menu Items
                       Expanded(
-                        child: ListView.builder(
-                          itemCount: _categories.length,
-                          itemBuilder: (context, index) {
-                            final isSelected = _selectedIndex == index;
-                            return FocusableWidget(
-                              autofocus: index == 0,
-                              onSelect: () {
-                                setState(() {
-                                  _selectedIndex = index;
-                                });
-                              },
-                              builder: (isFocused) {
-                                return Container(
-                                  margin: EdgeInsets.symmetric(
-                                    horizontal: 16.w,
-                                    vertical: 8.h,
-                                  ),
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: 24.w,
-                                    vertical: 16.h,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(12.r),
-                                    color: isFocused
-                                        ? IslamicColors.goldAmber.withValues(
-                                            alpha: 0.2,
-                                          )
-                                        : (isSelected
-                                              ? IslamicColors.glassWhite
-                                              : Colors.transparent),
-                                    border: Border.all(
+                        child: TvScrollableArea(
+                          layout: TvScrollControlLayout.footerBar,
+                          shrinkWrap: false,
+                          isWebOverride: widget.isWebOverride,
+                          builder: (context, controller) => ListView.builder(
+                            controller: controller,
+                            itemCount: _categories.length,
+                            itemBuilder: (context, index) {
+                              final isSelected = _selectedIndex == index;
+                              return FocusableWidget(
+                                autofocus: index == 0,
+                                onSelect: () {
+                                  setState(() {
+                                    _selectedIndex = index;
+                                  });
+                                },
+                                builder: (isFocused) {
+                                  return Container(
+                                    margin: EdgeInsets.symmetric(
+                                      horizontal: 16.w,
+                                      vertical: 8.h,
+                                    ),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: 24.w,
+                                      vertical: 16.h,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(12.r),
                                       color: isFocused
-                                          ? IslamicColors.goldAmber
-                                          : Colors.transparent,
+                                          ? IslamicColors.goldAmber.withValues(
+                                              alpha: 0.2,
+                                            )
+                                          : (isSelected
+                                                ? IslamicColors.glassWhite
+                                                : Colors.transparent),
+                                      border: Border.all(
+                                        color: isFocused
+                                            ? IslamicColors.goldAmber
+                                            : Colors.transparent,
+                                      ),
                                     ),
-                                  ),
-                                  child: Text(
-                                    _categories[index],
-                                    style: IslamicTypography.subtitle(
-                                      color: (isFocused || isSelected)
-                                          ? IslamicColors.goldAmber
-                                          : IslamicColors.textSecondary,
+                                    child: Text(
+                                      _categories[index],
+                                      style: IslamicTypography.subtitle(
+                                        color: (isFocused || isSelected)
+                                            ? IslamicColors.goldAmber
+                                            : IslamicColors.textSecondary,
+                                      ),
                                     ),
-                                  ),
-                                );
-                              },
-                            );
-                          },
+                                  );
+                                },
+                              );
+                            },
+                          ),
                         ),
                       ),
 

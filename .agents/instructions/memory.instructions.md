@@ -103,3 +103,41 @@
 <!-- checkpoint-tail: Flutter Web Offline-First PWA COMPLETE (Phases 1-4, Iteration 2 GO, 626/626 tests, 0 errors, How-To Guide docs/how-to/flutter-web-pwa-guide.md). Old checkpoints compacted; uncommitted changes ready for selective git staging, quick manual offline smoke check on sw.js -r4, and copy of build/web/ to GulajavaMinistudio/miqotul-khoir-tv-masjid-web. -->
 
 ---
+
+## 📝 Session Checkpoint: 2026-12-09 (Header Overlay Quick-Fix & Smart TV Cursor-Mode Scroll Ergonomics — Iteration 2 `GO`)
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Phase 4 (`/to-review`) — ✅ Complete (`Iteration 2 Verdict: GO`; all implementation & tests green, awaiting user's `APPROVAL-P4` sign-off / optional `/to-docs` / selective git staging & GitHub Pages copy)
+- **Active Artifacts:**
+  - `docs/spec/tv-cursor-scroll-ergonomics-spec.md` — Status: ✅ Finalized (`v1.1.0 Revised`, `100/100`)
+  - `docs/audit/tv-cursor-scroll-ergonomics-spec-clarification.md` — Status: ✅ Resolved (`100/100`)
+  - `docs/audit/tv-cursor-scroll-ergonomics-plan-clarification.md` — Status: ✅ Resolved (`100/100`)
+  - `docs/plan/tv-cursor-scroll-ergonomics-plan.md` — Status: 🔄 In Progress (`TASK-001`–`TASK-009` & `VERIFY-P1`–`P4` `[x]`; `APPROVAL-P4` awaiting owner confirmation)
+  - `docs/reviews/tv-cursor-scroll-ergonomics-review.md` — Status: ✅ Approved (`Iteration 2 Verdict: GO`, `12/12` items `RESOLVED`, `9/9` ACs `MET ✅`)
+- **Achieved Milestones:**
+  - **Header Overlay Quick-Fix (`/to-quick-fix`):** Fixed `HeaderWidget` (`lib/presentation/widgets/header_widget.dart`) to reserve `188.w` right `AnimatedPadding` when `FullscreenService.isSupported` is true (`2` circular `72.w` overlay buttons on Web) vs `100.w` on Android TV, with geometric non-overlap tests in `test/presentation/pages/main_display_page_test.dart` (`628/628` green).
+  - **Smart TV Cursor-Mode Scroll Ergonomics (Option B, `tv-cursor-scroll-ergonomics`):**
+    - Enabled global pointer/mouse click-drag (`AppScrollBehavior`) and interactive glassmorphism `ScrollbarThemeData` in `IslamicTheme.darkTheme()` wired into `MiqotulKhoirApp`.
+    - Built reusable `TvScrollableArea` (`lib/presentation/widgets/tv_scrollable_area.dart`) with cross-platform `Scrollbar`, Web-only `▲`/`▼` cursor buttons (`isWebOverride ?? kIsWeb`, `Option B`), `ExcludeFocus` D-Pad isolation, `math.max(48.0, ...)` `720p` hit-target floor, `shrinkWrap` support for `Dialog`, `ScrollMetricsNotification` reactivity, `_scrollAnimationToken` rapid-tap accumulation, and safe controller swap/detach reset.
+    - Upgraded `_DropdownPickerDialog` (`location_step.dart`: `maxWidth: 640.w` for 36-char `'Kabupaten Penukal Abab Lematang Ilir'`, `_rowHeight() => math.max(48.0, 64.h)`, auto-jump to selected city, explicit `Tutup`), `_ImamPickerDialog` (`imam_schedule_section.dart`: `itemExtent: 76.h`, auto-jump to `currentImamId`, `Batal`), `SettingsMenuPage` 15-category sidebar (`footerBar` + forwarding `isWebOverride` to all 15 sections), and all 15 Settings sections (`sideRail`, with `TvScrollableArea` placed outside `IgnorePointer` on `WisdomQuoteSection` & `MidnightModeSection`).
+    - Passed Iteration 2 adversarial re-audit (`GO`) with `666/666` passing tests (`+38` new assertions), `0` analyzer errors, `0` formatting diffs across 27 touched files, `impeccable detect []`, Web release build (`√ Built build\web`), and Android debug APK build (`√ Built app-debug.apk`).
+- **Dead-Ends (Do NOT Repeat):**
+  - Wrapping `TvScrollableArea` inside `ExcludeFocus`/`IgnorePointer` on toggle-OFF Settings sections (`WisdomQuoteSection`, `MidnightModeSection`): renders visible `▲`/`▼` controls that swallow clicks — keep `TvScrollableArea` outside `IgnorePointer`.
+  - Unclamped `.w`/`.h` sizes like `SizedBox(width: 60.w)` or `itemExtent: 64.h` on `720p` TVs (`1280×720` / `1600×720` letterbox): scale factor `0.6667` shrinks them below the `48×48` logical px floor — always wrap minimum hit targets with `math.max(48.0, ...)`.
+  - Naive rapid-tap `animateTo` from live `pixels`: subsequent taps during animation read near-unchanged offsets or share stale `_pendingScrollTarget` — pair `_pendingScrollTarget` with a monotonic `_scrollAnimationToken` and reset both in `didUpdateWidget` on controller swaps.
+  - Using `tester.ensureVisible()` or `find.text()` alone in scroll tests: masks broken scroll buttons (`cacheExtent` renders off-screen items) — assert `controller.offset` deltas, `InkWell.onTap == null` bounds, and actual target taps.
+- **Updated Files:**
+  - Theme & App Root: `lib/core/theme/app_scroll_behavior.dart`, `lib/core/theme/islamic_theme.dart`, `lib/main.dart`
+  - Presentation Widgets & Pages: `lib/presentation/widgets/header_widget.dart`, `lib/presentation/widgets/tv_scrollable_area.dart`, `lib/presentation/pages/setup_wizard/steps/location_step.dart`, `lib/presentation/pages/settings/settings_menu_page.dart`, `lib/presentation/pages/settings/sections/*.dart` (all 15 sections)
+  - Tests: `test/presentation/pages/main_display_page_test.dart`, `test/core/theme/app_scroll_behavior_test.dart`, `test/presentation/widgets/tv_scrollable_area_test.dart`, `test/presentation/pages/setup_wizard/location_step_picker_test.dart`, `test/presentation/pages/settings/settings_menu_scroll_test.dart`, `test/presentation/pages/settings/sections/imam_schedule_scroll_test.dart`, `test/presentation/pages/settings/settings_sections_cursor_scroll_test.dart`
+  - SDLC Docs: `docs/spec/tv-cursor-scroll-ergonomics-spec.md`, `docs/audit/tv-cursor-scroll-ergonomics-{spec,plan}-clarification.md`, `docs/plan/tv-cursor-scroll-ergonomics-plan.md`, `docs/reviews/tv-cursor-scroll-ergonomics-review.md`
+- **Decisions Made:**
+  - Confirmed **Option B**: `▲`/`▼` cursor controls render only on Web (`widget.isWebOverride ?? kIsWeb`) when `maxScrollExtent > 1.0`, while `AppScrollBehavior` pointer-drag, interactive `Scrollbar`, picker auto-jump, widened `640.w` location picker, `76.h` imam picker `itemExtent`, `shrinkWrap`, and `Tutup`/`Batal` buttons work across both Web and Android TV.
+- **Next Action / Pending:**
+  - Owner final sign-off (`APPROVAL-P4` in `docs/plan/tv-cursor-scroll-ergonomics-plan.md`) and optional `/to-docs @docs/spec/tv-cursor-scroll-ergonomics-spec.md`.
+  - Stage and commit changes selectively with user permission (`GEMINI.md`), keeping any local `android/*` toolchain files separate from app/Web changes.
+  - Copy updated `build/web/` (`--base-href "/miqotul-khoir-tv-masjid-web/"`) to `GulajavaMinistudio/miqotul-khoir-tv-masjid-web` for GitHub Pages deployment.
+
+<!-- checkpoint-tail: HeaderWidget Web overlay clearance fixed (188.w, 628/628) + Smart TV Cursor-Mode Scroll Ergonomics COMPLETE (Spec v1.1.0, Plan v1.1.0, Iteration 2 Review GO, 666/666 tests, 0 analyzer errors, build/web & debug APK ready). Ready for APPROVAL-P4, optional /to-docs, selective commit, and GitHub Pages deploy. -->
+
+---

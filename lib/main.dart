@@ -10,6 +10,7 @@ import 'bootstrap/platform_bootstrap.dart';
 import 'core/platform/audio_unlock_controller.dart';
 import 'core/platform/fullscreen_service.dart';
 import 'core/platform/screen_wake_lock_service.dart';
+import 'core/theme/app_scroll_behavior.dart';
 import 'core/theme/islamic_theme.dart';
 import 'data/datasources/city_local_data_source.dart';
 import 'data/datasources/database_helper.dart';
@@ -240,6 +241,7 @@ class _MiqotulKhoirAppState extends State<MiqotulKhoirApp> {
               return MaterialApp(
                 title: 'Miqotul Khoir TV',
                 debugShowCheckedModeBanner: false,
+                scrollBehavior: const AppScrollBehavior(),
                 // TASK-031: Gunakan Islamic Glassmorphism dark theme
                 theme: IslamicTheme.darkTheme(),
                 builder: (context, child) => WebPortraitGuidanceOverlay(

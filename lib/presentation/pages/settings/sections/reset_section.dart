@@ -6,6 +6,7 @@ import '../../../../core/theme/islamic_colors.dart';
 import '../../../../core/theme/islamic_typography.dart';
 import '../../../cubits/settings/settings_cubit.dart';
 import '../../../widgets/focusable_widget.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 import '../../../widgets/web_storage_notice.dart';
 import '../../splash_page.dart';
 
@@ -16,7 +17,7 @@ import '../../splash_page.dart';
 class ResetSection extends StatelessWidget {
   final bool? isWebOverride;
 
-  const ResetSection({super.key, @visibleForTesting this.isWebOverride});
+  const ResetSection({super.key, this.isWebOverride});
 
   Future<void> _confirmReset(BuildContext context) async {
     final curContext = context;
@@ -165,57 +166,62 @@ class ResetSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Reset Data',
-            style: IslamicTypography.title(
-              color: IslamicColors.error,
-              fontWeight: FontWeight.bold,
+    return TvScrollableArea(
+      layout: TvScrollControlLayout.sideRail,
+      isWebOverride: isWebOverride,
+      builder: (context, controller) => SingleChildScrollView(
+        controller: controller,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Reset Data',
+              style: IslamicTypography.title(
+                color: IslamicColors.error,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-          ),
-          SizedBox(height: 8.h),
-          Text(
-            'Hapus semua pengaturan dan kembali ke wizard pengaturan awal.',
-            style: IslamicTypography.caption(color: IslamicColors.textMuted),
-          ),
-          SizedBox(height: 24.h),
-          WebStorageNotice(isWebOverride: isWebOverride),
-          SizedBox(height: 24.h),
+            SizedBox(height: 8.h),
+            Text(
+              'Hapus semua pengaturan dan kembali ke wizard pengaturan awal.',
+              style: IslamicTypography.caption(color: IslamicColors.textMuted),
+            ),
+            SizedBox(height: 24.h),
+            WebStorageNotice(isWebOverride: isWebOverride),
+            SizedBox(height: 24.h),
 
-          // Tombol Reset
-          SizedBox(
-            width: double.infinity,
-            height: 64.h,
-            child: ElevatedButton(
-              onPressed: () => _confirmReset(context),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: IslamicColors.glassWhite,
-                foregroundColor: IslamicColors.error,
-                side: const BorderSide(color: IslamicColors.error, width: 2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12.r),
+            // Tombol Reset
+            SizedBox(
+              width: double.infinity,
+              height: 64.h,
+              child: ElevatedButton(
+                onPressed: () => _confirmReset(context),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: IslamicColors.glassWhite,
+                  foregroundColor: IslamicColors.error,
+                  side: const BorderSide(color: IslamicColors.error, width: 2),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12.r),
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.restore_page_outlined, size: 28.w),
+                    SizedBox(width: 12.w),
+                    Text(
+                      'Reset ke Pengaturan Awal',
+                      style: IslamicTypography.body(
+                        color: IslamicColors.error,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.restore_page_outlined, size: 28.w),
-                  SizedBox(width: 12.w),
-                  Text(
-                    'Reset ke Pengaturan Awal',
-                    style: IslamicTypography.body(
-                      color: IslamicColors.error,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ],
-              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

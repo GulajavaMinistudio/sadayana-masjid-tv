@@ -8,6 +8,7 @@ import '../../../cubits/settings/settings_cubit.dart';
 import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/dpad_stepper.dart';
 import '../../../widgets/focusable_widget.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 /// Section pengaturan Mode Hemat Daya Tengah Malam.
 ///
@@ -17,7 +18,9 @@ import '../../../widgets/focusable_widget.dart';
 ///
 /// Ref: Plan prd-plan-midnight-feature.md Phase 6 (TASK-025 s.d. TASK-028)
 class MidnightModeSection extends StatelessWidget {
-  const MidnightModeSection({super.key});
+  final bool? isWebOverride;
+
+  const MidnightModeSection({super.key, this.isWebOverride});
 
   /// Format integer ke string dua digit (e.g. 3 → '03').
   String _pad(int n) => n.toString().padLeft(2, '0');
@@ -103,110 +106,115 @@ class MidnightModeSection extends StatelessWidget {
             ),
             SizedBox(height: 24.h),
 
-            // ─── Config area (disabled when toggle off) ──────────────────── //
+            // ─── Config area (disabled when toggle off; scrollable stays operable) ─ //
             Expanded(
-              child: ExcludeFocus(
-                excluding: !enabled,
-                child: IgnorePointer(
-                  ignoring: !enabled,
-                  child: Opacity(
-                    opacity: enabled ? 1.0 : 0.4,
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // Jam Mulai label
-                          Text(
-                            'Jam Mulai',
-                            style: IslamicTypography.body(
-                              color: IslamicColors.textSecondary,
-                            ),
-                          ),
-                          SizedBox(height: 12.h),
-
-                          // Jam & Menit Mulai — TASK-026
-                          DPadStepper(
-                            label: 'Jam Mulai',
-                            value: settings.midnightStartHour,
-                            minValue: 0,
-                            maxValue: 23,
-                            suffix: '',
-                            onChanged: cubit.updateMidnightStartHour,
-                          ),
-                          SizedBox(height: 12.h),
-                          DPadStepper(
-                            label: 'Menit Mulai',
-                            value: settings.midnightStartMinute,
-                            minValue: 0,
-                            maxValue: 59,
-                            step: 5,
-                            suffix: '',
-                            onChanged: cubit.updateMidnightStartMinute,
-                          ),
-                          SizedBox(height: 24.h),
-
-                          Divider(color: IslamicColors.glassBorder),
-                          SizedBox(height: 16.h),
-
-                          // Jam Berakhir label
-                          Text(
-                            'Jam Berakhir',
-                            style: IslamicTypography.body(
-                              color: IslamicColors.textSecondary,
-                            ),
-                          ),
-                          SizedBox(height: 12.h),
-
-                          // Jam & Menit Berakhir — TASK-026
-                          DPadStepper(
-                            label: 'Jam Berakhir',
-                            value: settings.midnightEndHour,
-                            minValue: 0,
-                            maxValue: 23,
-                            suffix: '',
-                            onChanged: cubit.updateMidnightEndHour,
-                          ),
-                          SizedBox(height: 12.h),
-                          DPadStepper(
-                            label: 'Menit Berakhir',
-                            value: settings.midnightEndMinute,
-                            minValue: 0,
-                            maxValue: 59,
-                            step: 5,
-                            suffix: '',
-                            onChanged: cubit.updateMidnightEndMinute,
-                          ),
-                          SizedBox(height: 24.h),
-
-                          Divider(color: IslamicColors.glassBorder),
-                          SizedBox(height: 16.h),
-
-                          // Info bar — TASK-026
-                          Container(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: 16.w,
-                              vertical: 12.h,
-                            ),
-                            decoration: BoxDecoration(
-                              color: IslamicColors.glassWhite,
-                              borderRadius: BorderRadius.circular(8.r),
-                              border: Border.all(
-                                color: IslamicColors.glassBorder,
-                              ),
-                            ),
-                            child: Text(
-                              'ℹ Aktif setiap hari: '
-                              '${_pad(settings.midnightStartHour)}:'
-                              '${_pad(settings.midnightStartMinute)} – '
-                              '${_pad(settings.midnightEndHour)}:'
-                              '${_pad(settings.midnightEndMinute)}',
-                              style: IslamicTypography.caption(
+              child: TvScrollableArea(
+                layout: TvScrollControlLayout.sideRail,
+                isWebOverride: isWebOverride,
+                builder: (context, controller) => SingleChildScrollView(
+                  controller: controller,
+                  child: ExcludeFocus(
+                    excluding: !enabled,
+                    child: IgnorePointer(
+                      ignoring: !enabled,
+                      child: Opacity(
+                        opacity: enabled ? 1.0 : 0.4,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // Jam Mulai label
+                            Text(
+                              'Jam Mulai',
+                              style: IslamicTypography.body(
                                 color: IslamicColors.textSecondary,
                               ),
                             ),
-                          ),
-                          SizedBox(height: 32.h),
-                        ],
+                            SizedBox(height: 12.h),
+
+                            // Jam & Menit Mulai — TASK-026
+                            DPadStepper(
+                              label: 'Jam Mulai',
+                              value: settings.midnightStartHour,
+                              minValue: 0,
+                              maxValue: 23,
+                              suffix: '',
+                              onChanged: cubit.updateMidnightStartHour,
+                            ),
+                            SizedBox(height: 12.h),
+                            DPadStepper(
+                              label: 'Menit Mulai',
+                              value: settings.midnightStartMinute,
+                              minValue: 0,
+                              maxValue: 59,
+                              step: 5,
+                              suffix: '',
+                              onChanged: cubit.updateMidnightStartMinute,
+                            ),
+                            SizedBox(height: 24.h),
+
+                            Divider(color: IslamicColors.glassBorder),
+                            SizedBox(height: 16.h),
+
+                            // Jam Berakhir label
+                            Text(
+                              'Jam Berakhir',
+                              style: IslamicTypography.body(
+                                color: IslamicColors.textSecondary,
+                              ),
+                            ),
+                            SizedBox(height: 12.h),
+
+                            // Jam & Menit Berakhir — TASK-026
+                            DPadStepper(
+                              label: 'Jam Berakhir',
+                              value: settings.midnightEndHour,
+                              minValue: 0,
+                              maxValue: 23,
+                              suffix: '',
+                              onChanged: cubit.updateMidnightEndHour,
+                            ),
+                            SizedBox(height: 12.h),
+                            DPadStepper(
+                              label: 'Menit Berakhir',
+                              value: settings.midnightEndMinute,
+                              minValue: 0,
+                              maxValue: 59,
+                              step: 5,
+                              suffix: '',
+                              onChanged: cubit.updateMidnightEndMinute,
+                            ),
+                            SizedBox(height: 24.h),
+
+                            Divider(color: IslamicColors.glassBorder),
+                            SizedBox(height: 16.h),
+
+                            // Info bar — TASK-026
+                            Container(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: 16.w,
+                                vertical: 12.h,
+                              ),
+                              decoration: BoxDecoration(
+                                color: IslamicColors.glassWhite,
+                                borderRadius: BorderRadius.circular(8.r),
+                                border: Border.all(
+                                  color: IslamicColors.glassBorder,
+                                ),
+                              ),
+                              child: Text(
+                                'ℹ Aktif setiap hari: '
+                                '${_pad(settings.midnightStartHour)}:'
+                                '${_pad(settings.midnightStartMinute)} – '
+                                '${_pad(settings.midnightEndHour)}:'
+                                '${_pad(settings.midnightEndMinute)}',
+                                style: IslamicTypography.caption(
+                                  color: IslamicColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                            SizedBox(height: 32.h),
+                          ],
+                        ),
                       ),
                     ),
                   ),

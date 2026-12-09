@@ -9,9 +9,12 @@ import '../../../../core/theme/islamic_colors.dart';
 import '../../../cubits/settings/settings_cubit.dart';
 import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/dpad_stepper.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 class DhuhaSection extends StatelessWidget {
-  const DhuhaSection({super.key});
+  final bool? isWebOverride;
+
+  const DhuhaSection({super.key, this.isWebOverride});
 
   @override
   Widget build(BuildContext context) {
@@ -37,19 +40,24 @@ class DhuhaSection extends StatelessWidget {
             ),
             SizedBox(height: 32.h),
             Expanded(
-              child: ListView(
-                children: [
-                  DPadStepper(
-                    label: 'Offset Dhuha',
-                    value: settings.dhuhaOffsetMinutes,
-                    minValue: 10,
-                    maxValue: 30,
-                    suffix: 'menit setelah Syuruq',
-                    onChanged: (val) {
-                      cubit.updateDhuhaOffset(val);
-                    },
-                  ),
-                ],
+              child: TvScrollableArea(
+                layout: TvScrollControlLayout.sideRail,
+                isWebOverride: isWebOverride,
+                builder: (context, controller) => ListView(
+                  controller: controller,
+                  children: [
+                    DPadStepper(
+                      label: 'Offset Dhuha',
+                      value: settings.dhuhaOffsetMinutes,
+                      minValue: 10,
+                      maxValue: 30,
+                      suffix: 'menit setelah Syuruq',
+                      onChanged: (val) {
+                        cubit.updateDhuhaOffset(val);
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
           ],

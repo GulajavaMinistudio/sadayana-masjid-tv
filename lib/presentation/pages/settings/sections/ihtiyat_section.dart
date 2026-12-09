@@ -9,9 +9,12 @@ import '../../../../core/theme/islamic_colors.dart';
 import '../../../cubits/settings/settings_cubit.dart';
 import '../../../cubits/settings/settings_state.dart';
 import '../../../widgets/dpad_stepper.dart';
+import '../../../widgets/tv_scrollable_area.dart';
 
 class IhtiyatSection extends StatelessWidget {
-  const IhtiyatSection({super.key});
+  final bool? isWebOverride;
+
+  const IhtiyatSection({super.key, this.isWebOverride});
 
   @override
   Widget build(BuildContext context) {
@@ -37,23 +40,28 @@ class IhtiyatSection extends StatelessWidget {
             ),
             SizedBox(height: 32.h),
             Expanded(
-              child: ListView(
-                children: [
-                  _buildStepper('Subuh', settings.offsetSubuh, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Syuruq', settings.offsetSyuruq, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Dhuha', settings.offsetDhuha, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Dzuhur', settings.offsetDzuhur, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Ashar', settings.offsetAshar, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Maghrib', settings.offsetMaghrib, cubit),
-                  SizedBox(height: 16.h),
-                  _buildStepper('Isya', settings.offsetIsya, cubit),
-                  SizedBox(height: 32.h), // padding at bottom
-                ],
+              child: TvScrollableArea(
+                layout: TvScrollControlLayout.sideRail,
+                isWebOverride: isWebOverride,
+                builder: (context, controller) => ListView(
+                  controller: controller,
+                  children: [
+                    _buildStepper('Subuh', settings.offsetSubuh, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Syuruq', settings.offsetSyuruq, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Dhuha', settings.offsetDhuha, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Dzuhur', settings.offsetDzuhur, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Ashar', settings.offsetAshar, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Maghrib', settings.offsetMaghrib, cubit),
+                    SizedBox(height: 16.h),
+                    _buildStepper('Isya', settings.offsetIsya, cubit),
+                    SizedBox(height: 32.h), // padding at bottom
+                  ],
+                ),
               ),
             ),
           ],
