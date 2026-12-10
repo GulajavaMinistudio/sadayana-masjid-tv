@@ -2,8 +2,8 @@
 goal: "Implement Smart TV Cursor-Mode & Scroll Ergonomics Across Web & Android TV"
 version: "1.1.0"
 date_created: "2026-12-09"
-last_updated: "2026-12-09"
-status: "In Progress" # Pending APPROVAL-P4 final sign-off
+last_updated: "2026-12-10"
+status: "Completed" # Approved via APPROVAL-P4; all tasks and full verification passed
 spec_ref: "docs/spec/tv-cursor-scroll-ergonomics-spec.md"
 tags: ["polya", "plan", "tracer-bullets", "vertical-slicing", "clean-architecture", "flutter-web", "android-tv"]
 ---
@@ -106,7 +106,7 @@ Every task is strictly bounded to Size **S** or **M** (2–5 files). Zero Size *
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: |
 | TASK-009 | **Boundary Variation, Visual Hygiene & Purity Hardening** — Add edge-case tests in `test/presentation/widgets/tv_scrollable_area_test.dart` and `test/presentation/pages/setup_wizard/location_step_picker_test.dart` covering longest city name (`Kabupaten Penukal Abab Lematang Ilir`), empty/6-item non-scrollable lists, Android TV (`isWebOverride: false`) hiding `▲`/`▼` while retaining `Scrollbar` and `Tutup`/`Batal` (Option B), rapid double-taps during scroll animation, and `ExcludeFocus` D-Pad isolation at `1920×1080` & `1600×720`; run `npx impeccable detect --json` on modified presentation files and resolve any flagged anti-patterns | CON-001, CON-002, CON-003, CON-004 | AC-002, AC-004, AC-005, AC-009 | TASK-003, TASK-004, TASK-008 | 2 (S) | [x] | 2026-12-09 |
 | VERIFY-P4 | **VERIFY (`check:full`):** Run `dart analyze` (`0` errors, `<= 1` warning, `<= 4` infos) + `flutter test --reporter=expanded` (including `web_architecture_purity_test.dart`, `about_section_test.dart`, `settings_menu_page_test.dart`) + `dart format --output=none --set-exit-if-changed <modified/created files>` (`0` unformatted; total repo `<= 15` per `docs/ARCHITECTURE.md` §8.3) + `npx impeccable detect --json lib/presentation/widgets/tv_scrollable_area.dart lib/presentation/pages/setup_wizard/steps/location_step.dart lib/presentation/pages/settings/settings_menu_page.dart` + `flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"` + `flutter build apk --debug` | CON-003, CON-004 | AC-009 | TASK-009 | - | [x] | 2026-12-09 |
-| APPROVAL-P4 | **APPROVAL:** 🛑 Stop and wait for explicit user confirmation to declare plan complete | - | - | VERIFY-P4 | - | [ ] | |
+| APPROVAL-P4 | **APPROVAL:** 🛑 Stop and wait for explicit user confirmation to declare plan complete | - | - | VERIFY-P4 | - | [x] | 2026-12-10 |
 
 ---
 
