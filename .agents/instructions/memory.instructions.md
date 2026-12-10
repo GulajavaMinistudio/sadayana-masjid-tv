@@ -14,6 +14,7 @@
 > **Compacted 2026-10-23:** checkpoints from 2026-06-03 → 2026-10-22 (6 sessions) removed after promotion; their durable findings now live below.
 > **Compacted 2026-12-08:** checkpoints from 2026-10-23 (`about-page-version-drift`, 2 sessions — already implemented) removed per owner request after promoting updated baselines & Web PWA architecture patterns below.
 > **Compacted 2026-12-09:** stale planning checkpoint from 2026-12-08 (`flutter-web-pwa` Phase 0–2, 1 checkpoint) removed per owner request after promoting implementation, Iteration 2 re-audit (`GO`), and Diátaxis How-To Guide lessons below.
+> **Compacted 2026-12-10:** 3 checkpoints from 2026-12-09 (`flutter-web-pwa` wrap-up, `tv-cursor-scroll-ergonomics` Iteration 2 `GO`, and zero-issue `dart analyze` cleanup) removed per owner request after promoting scroll ergonomics, `ADR-0006` Firebase client key policy, and `666/666` / `0`-issue baselines below.
 
 ### Architecture & Patterns
 
@@ -38,6 +39,9 @@
 - **GitHub Pages static PWA constraints (no COOP/COEP):** Target standard CanvasKit JS (`flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"`), IndexedDB-backed `sqflite_common_ffi_web`, relative `./` manifest/SW, `.nojekyll`, and silent background SW updates (`web/sw.js`: zero `skipWaiting()`/`clients.claim()`, fail-fast `CORE_PRECACHE_URLS` install, runtime cache restricted to `status === 200 && type === 'basic'`). Always bump `CACHE_VERSION` per Web release. [Source: Session 2026-12-08]
 - **`StatefulWidget` Composition Root & `WebViewportFrame.syncScreenUtil`:** Keep global Cubits, repositories, and `AudioAlertServiceImpl` initialized once in `_MiqotulKhoirAppState.initState()` (`StatefulWidget` hoisted outside `ScreenUtilInit`) so `ScreenUtilInit.didChangeMetrics()` on Web resize/Fullscreen never leaks Cubits, `Timer.periodic`, or `AudioPlayer`. Call `WebViewportFrame.syncScreenUtil(context)` inside `ScreenUtilInit.builder` because `flutter_screenutil 5.9.3` reads `View.of(context)` instead of parent `MediaQuery`. Wrap `DisplayStateCubit.init()` `_loadConfig()` with `try/catch` + `if (isClosed) return` so blocked IndexedDB on cold start never crashes the tick loop before `SplashPage` retries. [Source: Session 2026-12-08]
 - **Web Upload Atomicity, Audio Timeout & Input Ergonomics (`D-003`, `D-008`):** `SlideshowSectionCubit.replaceSlot()` must run `importImage` + `save` before `deleteStoredImage(old)` so rejected `> 5 MB` or corrupt files leave the active slot intact. Bound `AudioAlertServiceImpl._playOnce()` on Web with a `2s` timeout so pre-gesture suspended `AudioContext.resume()` triggers `onAutoplayBlocked` instead of hanging `_operationQueue`. In `PinInputWidget`, track `_lastProcessedHiddenText` + listen to `_hiddenFocusNode` (and put `skipTraversal: true` on `PinGatePage`/`SettingsMenuPage` outer `Focus`). [Source: Session 2026-12-08]
+- **Smart TV Cursor-Mode & Web Scroll Ergonomics (`TvScrollableArea` + `AppScrollBehavior`, Option B):** Register `AppScrollBehavior` (`PointerDeviceKind.mouse`, `touch`, `stylus`, `invertedStylus`, `trackpad`) on `MaterialApp` and interactive glassmorphism `ScrollbarThemeData` in `IslamicTheme.darkTheme()`. Wrap vertical scrollables with `TvScrollableArea` (`lib/presentation/widgets/tv_scrollable_area.dart`) binding explicit `controller: controller` (preventing `PrimaryScrollController` collisions across `SettingsMenuPage`'s `IndexedStack`), showing Web-only `▲`/`▼` controls (`isWebOverride ?? kIsWeb`) wrapped in `ExcludeFocus(excluding: true)` (zero Android TV D-Pad hijacking), supporting `shrinkWrap: true` (`Flexible(fit: FlexFit.loose)`) for dialogs, and clamping `720p` hit targets with `math.max(48.0, ...)`. Guard rapid consecutive scroll taps with a monotonic `_scrollAnimationToken` + `_pendingScrollTarget` and reset both in `didUpdateWidget` on controller swaps. [Source: Session 2026-12-09]
+- **Picker Dialog Determinism (`_DropdownPickerDialog` & `_ImamPickerDialog`):** Use fixed `itemExtent` (`math.max(48.0, 64.h)` with `maxWidth: 640.w` for 36-char city names; `76.h` for `_ImamPickerItem`) paired with post-frame `jumpTo((selectedIndex - 2) * rowHeight)` clamped to `maxScrollExtent`, distinct selected borders visible in pointer mode, and an explicit focusable dismiss button (`Tutup` / `Batal`). Also reserve `188.w` right `AnimatedPadding` on `HeaderWidget` when `FullscreenService.isSupported` is true (`100.w` otherwise). [Source: Session 2026-12-09]
+- **Committed Firebase Client Config & Cloud Console Restrictions (`ADR-0006`):** Keep `lib/firebase_options.dart` and `android/app/google-services.json` committed for zero-flag local/release builds (client `apiKey`s always compile into public `main.dart.js` & APKs), enforce Google Cloud Console **HTTP referrer** (`https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/*`), **Android package (`gulajava.mini.miqotul_khoir_tv`) + SHA-1**, and **API restrictions** on project `mqotulkhoir7`, and only dismiss GitHub Secret Scanning alerts after verifying restrictions are active (never commit real secrets like `android/signing.properties`). [Source: Session 2026-12-10]
 
 ### Dead-Ends (Do NOT Repeat)
 
@@ -54,15 +58,19 @@
 | 9 | Relying solely on `WebViewportFrame`'s parent `MediaQuery` around `ScreenUtilInit` and instantiating Cubits inside `ScreenUtilInit.builder` | `flutter_screenutil 5.9.3` ignores parent `MediaQuery` and reads `View.of(context)` directly (3.85× `.h` overflow in portrait); browser resize/Fullscreen fires `didChangeMetrics()`, leaking Cubits, 1 s timers, and `AudioPlayer`s. | Call `WebViewportFrame.syncScreenUtil(context)` inside `ScreenUtilInit.builder`, and hoist global Cubits/repos into `StatefulWidget` (`MiqotulKhoirApp.initState`) above `ScreenUtilInit`. |
 | 10 | Calling `skipWaiting()` / `clients.claim()` or wrapping all `PRECACHE_URLS` in a single `try/catch` inside `web/sw.js` | Hijacks active live signage mid-countdown (`D-005`) and wipes working offline cache if partial install drops critical `main.dart.js`/`sqlite3.wasm`. | Omit `skipWaiting()`/`clients.claim()`, fail `install` atomically on any `CORE_PRECACHE_URLS` non-OK fetch, isolate optional `chromium/` chunks, and restrict runtime cache to `status === 200 && type === 'basic'`. |
 | 11 | Relying only on `Focus.onKeyEvent` for `PinInputWidget` on Web without deduplicating controller notifications | Web DOM `selection`/`composing` updates re-trigger `_hiddenController` listeners in the same frame (`112236` double-entry), and tapping steals wrapper highlight. | Track `_lastProcessedHiddenText` in `_onHiddenTextChanged()`, suppress `Focus` digit keys on Web while hidden `TextField` has focus, and listen to `_hiddenFocusNode` for `goldAmber` highlight. |
+| 12 | Wrapping `TvScrollableArea` inside `ExcludeFocus`/`IgnorePointer` on toggle-OFF Settings sections (`WisdomQuoteSection`, `MidnightModeSection`) | Renders visible `▲`/`▼` controls that swallow clicks when disabled (`DEF-01`). | Place `TvScrollableArea` *outside* `IgnorePointer` so scrolling stays active while inner form controls remain dimmed and disabled. |
+| 13 | Unclamped `.w`/`.h` dimensions (`60.w`, `64.h`) for scroll buttons and picker rows | At 720p (`1280×720` / letterboxed `1600×720`, `scale = 0.6667`), hit targets shrink to `40px`/`42.67px < 48px` (`CON-002`). | Clamp minimum interactive scroll targets and picker `itemExtent` with `math.max(48.0, ...)`. |
+| 14 | Using `tester.ensureVisible()` or `find.text()` alone in scroll tests, or omitting `SettingsMenuPage.isWebOverride` forwarding | Masks broken scroll buttons (`cacheExtent` builds off-screen widgets) and leaves `IndexedStack` child rails untested (`MUT-04`/`MUT-05`). | Assert `ScrollController.offset` deltas, `InkWell.onTap == null` bounds, actual target taps, and forward `isWebOverride` to child sections. |
+| 15 | Moving Firebase client `apiKey`s (`AIza...`) into `--dart-define` / `.gitignore` expecting runtime secrecy | Compiled values still ship publicly in `build/web/main.dart.js` & APKs while breaking zero-flag `flutter run`/build flows and leaving prior git commits intact. | Keep client options committed (`ADR-0006`) and enforce Google Cloud Console HTTP-referrer / Android package+SHA-1 / API restrictions before closing GitHub Secret Scanning alerts. |
 
 ### Key Metrics & Baselines
 
-- **Passing tests (baseline vs. current):** Historical `about-page-version-drift` floor `562 / 562` across 61 files; current Flutter Web PWA milestone **`626 / 626`** across 74 test files (`flutter test --reporter=expanded`, zero skips, includes `app_version_consistency_test.dart` & `web_architecture_purity_test.dart`). [Verified 2026-12-08]
-- **Analyzer findings:** whole-package `dart analyze` = **0 errors / 1 pre-existing warning (`tools/replace_opacity.dart:6`) / 3 infos (`4 issues found`)**. Floors: errors `= 0`, warnings `≤ 1`, infos `≤ 4`. [Verified 2026-12-08]
-- **Unformatted Dart files:** `10` pre-existing (`lib` + `test`) via `dart format --output=none --set-exit-if-changed lib test` (improved from `15` floor; `0` new files unformatted). [Verified 2026-12-08]
-- **Release APK & Web bundle metrics:** Floor `41.24 MB` (`43,240,043` B; `EX-006` `43,240,139` B); current arm64 APK `44,395,761` bytes (`42.3 MB`, `0` native `.so` added by Web deps `sqflite_common_ffi_web`/`web`, contains pre-existing `libsqlite3.so` `1,731,512` B from `sqflite_common_ffi` in `dependencies` + uncommitted local `android/` AGP `9.3.1`). CanvasKit Web build `--base-href "/miqotul-khoir-tv-masjid-web/"` exits `0` with `37` `CORE_PRECACHE_URLS` + `2` `OPTIONAL_PRECACHE_URLS` verified in `build/web/` (`sw.js` `mkt-pwa-v1.4.4+15-r4`). [Verified 2026-12-08]
+- **Passing tests (baseline vs. current):** Historical `about-page-version-drift` floor `562 / 562` (61 files); `flutter-web-pwa` `626 / 626` (74 files); current `tv-cursor-scroll-ergonomics` + lint cleanup **`666 / 666`** across **80** test files (`flutter test --reporter=expanded`, zero skips, includes `app_version_consistency_test.dart`, `web_architecture_purity_test.dart`, and `preview_test.dart`). [Verified 2026-12-09]
+- **Analyzer findings:** whole-package `dart analyze` = **`0` errors / `0` warnings / `0` infos (`No issues found!`)** — tightened from `1` warning / `3` infos after cleaning `tools/replace_opacity.dart:6`, `slideshow_section.dart:372`, and `test/preview_test.dart:26,62`. [Verified 2026-12-09]
+- **Unformatted Dart files:** `10` pre-existing (`lib` + `test`) via `dart format --output=none --set-exit-if-changed lib test` (improved from `15` floor; `0` modified/new files unformatted). [Verified 2026-12-09]
+- **Release APK & Web bundle metrics:** Floor `41.24 MB` (`43,240,043` B; `EX-006` `43,240,139` B); current arm64 APK `44,395,761` bytes (`42.3 MB`, `0` native `.so` added by Web deps `sqflite_common_ffi_web`/`web`, contains pre-existing `libsqlite3.so` `1,731,512` B from `sqflite_common_ffi` in `dependencies` + uncommitted local `android/` AGP `9.3.1`). CanvasKit Web build `--base-href "/miqotul-khoir-tv-masjid-web/"` exits `0` with `37` `CORE_PRECACHE_URLS` + `2` `OPTIONAL_PRECACHE_URLS` verified in `build/web/` (`sw.js` `mkt-pwa-v1.4.4+15-r4`). [Verified 2026-12-08; rebuilt 2026-12-09 before `slideshow_section.dart` lint edit]
 - **Database schema:** **v12**, 6 tables (`settings`, `cities`, `slideshow_images`, `imams`, `imam_schedules`, additive Web BLOB table `slideshow_image_blobs`). [Verified 2026-12-08]
-- **Canonical ADRs:** `0001`–`0005` in `docs/adr/` (`0003` SQLite WASM + BLOBs, `0004` CanvasKit subpath PWA + local release, `0005` `lib/bootstrap/` + `StoredSlideshowImage`). [Verified 2026-12-08]
+- **Canonical ADRs:** `0001`–`0006` in `docs/adr/` (`0003` SQLite WASM + BLOBs, `0004` CanvasKit subpath PWA + local release, `0005` `lib/bootstrap/` + `StoredSlideshowImage`, `0006` Firebase client API key restrictions & committed config policy). [Verified 2026-12-10]
 - **City dataset:** 514 cities across 34 provinces (`assets/data/cities.json`). [Verified 2026-10-22]
 - **Display State model:** 9 sealed states with deterministic priority — prayer cycle (Pre-Adzan → Adzan → Iqomah → Sholat) → Midnight Standby → Slideshow Announcement → Imam Schedule → Wisdom Quote → Standby (fallback), on a 1 s tick. [Verified 2026-10-22]
 - **Domain glossary:** `CONTEXT.md` holds **20 terms** across 3 groups (19 + `Sholat`, added 2026-10-23). [Verified 2026-10-23]
@@ -71,101 +79,31 @@
 
 ---
 
-## 📝 Session Checkpoint: 2026-12-09 (Flutter Web Offline-First PWA — Phases 1–4, Iteration 2 `GO` Re-Audit & How-To Guide Complete)
+## 📝 Session Checkpoint: 2026-12-10 (`ADR-0006` Firebase Client Key Policy & Docs Sync — Consolidated State)
 
 - **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Phase 6 (`/to-docs`) — ✅ Complete (`Verdict: GO` in Iteration 2 Re-Audit; uncommitted working tree awaiting user's selective commit & GitHub Pages copy)
+- **Current SDLC Phase:** Phase 6 (`/to-docs`) — ✅ Complete (`ADR-0006` accepted & synced across `ARCHITECTURE.md`, `DEVELOPMENT_WORKFLOW.md`, and `flutter-web-pwa-guide.md`; `tv-cursor-scroll-ergonomics` Iteration 2 `GO`, `666/666` tests, `dart analyze: No issues found!`)
 - **Active Artifacts:**
-  - `docs/spec/flutter-web-pwa-spec.md` — Status: ✅ Finalized (`v1.4.0`, `100/100`)
-  - `docs/plan/flutter-web-pwa-plan.md` — Status: ✅ Complete (`TASK-001`, `TASK-001b`, `TASK-002`–`TASK-020`, `VERIFY-P1`–`P4`, `APPROVAL-P1`–`P4` all `[x]`)
-  - `docs/reviews/flutter-web-pwa-review.md` — Status: ✅ Approved (`Iteration 2 Verdict: GO`; 0 Critical/High blockers)
-  - `docs/how-to/flutter-web-pwa-guide.md` — Status: ✅ Finalized (`How-To Guide`, `8/8` cross-links valid, `0` `CONTEXT.md` `_Avoid_` hits)
-  - `docs/adr/0003..0005` & `docs/ARCHITECTURE.md` & `docs/DEVELOPMENT_WORKFLOW.md` (§4.5) — Status: ✅ Updated & synchronized
-- **Achieved Milestones:**
-  - Implemented full Flutter Web Offline-First PWA support across `lib/bootstrap/`, `lib/core/platform/`, `lib/domain/`, `lib/data/` (SQLite v12 `slideshow_image_blobs` + `5 MB` cap + 3-slot cache), `lib/presentation/` (`0` `dart:io`, `StoredSlideshowImage`, split `WebViewportFrame` + `WebPortraitGuidanceOverlay`, `WebAudioUnlockBanner`, `WebStorageNotice`, Web `Escape`/mouse/PIN ergonomics), and `web/` PWA host (`sw.js` `mkt-pwa-v1.4.4+15-r4`).
-  - Executed `TASK-001b` (`flutterfire configure --project=mqotulkhoir7 --platforms=android,web --yes`) adding `DefaultFirebaseOptions.web` (`G-FD4QNM8YXS`) with `android` byte-identical, verified live post-first-frame in Chromium (`200`/`204`).
-  - Remediated Iteration 1 audit findings (Stateful `MiqotulKhoirApp`, `DisplayStateCubit.init()` error absorption, `web/sw.js` silent update & core precache atomicity, Web `AudioAlertServiceImpl` 2s timeout, `replaceSlot()` validate-before-delete order, `PinInputWidget` focus highlight, `MainDisplayPage` `ExcludeFocus`, `48×48` portrait banner close target, `web_architecture_purity_test.dart`, and `serve_web_subpath.dart` path containment) and achieved Iteration 2 **`GO`** (`626/626` tests, `0` analyzer errors).
-- **Dead-Ends (Do NOT Repeat):**
-  - See KB Dead-Ends #8–#11 (`ScreenUtilInit` ignoring parent `MediaQuery` + Cubit creation inside `ScreenUtilInit.builder`, `skipWaiting()`/`clients.claim()` in `web/sw.js`, and `PinInputWidget` duplicate controller notifications on Web).
-- **Updated Files (High-Level Uncommitted Scope):**
-  - Core/Bootstrap/Domain/Data: `lib/bootstrap/*`, `lib/core/platform/*`, `lib/core/theme/islamic_typography.dart`, `lib/domain/{errors,services}/*`, `lib/data/{datasources/database_helper.dart,services/*}`, `lib/firebase_options.dart`, `lib/main.dart`
-  - Presentation & Web Host: `lib/presentation/{cubits/display_state,cubits/slideshow_section,pages/*,widgets/*}`, `web/*`, `tools/serve_web_subpath.dart`, `pubspec.yaml`, `pubspec.lock`, `firebase.json`
-  - Out-of-Spec Local Files (stage separately if kept): `android/*` (AGP `9.3.1` / Gradle `9.5.0` / Kotlin `2.4.20`; exclude `android/build/reports/problems/problems-report.html`)
-  - Tests & Docs: `test/{analysis,bootstrap,core,data,presentation}/*`, `test/{widget_test,preview_test}.dart`, `docs/{ARCHITECTURE,DEVELOPMENT_WORKFLOW}.md`, `docs/adr/0003..0005`, `docs/how-to/flutter-web-pwa-guide.md`, `docs/reviews/flutter-web-pwa-review.md`, `docs/plan/flutter-web-pwa-plan.md`
-- **Decisions Made (Key Outcomes):**
-  - Retained `islamic_typography.dart` bundled `Poppins` (`fontFamily: 'Poppins'`) over `GoogleFonts.poppins()` to eliminate offline `FontLoader` widget-test races (non-blocking staging item).
-  - Non-blocking `LOW` polish leftovers logged in `docs/reviews/flutter-web-pwa-review.md` §10.2: #6 rapid overlapping `enable→disable→enable` wake-lock epoch guard, and #9 rollback cleanup if `repo.save()` throws after `importImage()`.
-- **Next Action / Pending (Working Tree Cleanly Uncommitted per `GEMINI.md`):**
-  - Stage and commit Web PWA files selectively (`git add <specific-files>`) with user approval, keeping `android/*` separate and omitting `android/build/reports/problems/problems-report.html`.
-  - Run one quick manual browser smoke check via `dart run tools/serve_web_subpath.dart` (DevTools **Offline** hard-reload on `mkt-pwa-v1.4.4+15-r4`, live slideshow image picker upload, and pre-gesture audio alarm).
-  - Copy `build/web/` contents cleanly into `GulajavaMinistudio/miqotul-khoir-tv-masjid-web` (`--base-href "/miqotul-khoir-tv-masjid-web/"`) preserving `.git/`, `.nojekyll`, `README.md`, `CNAME`, and push to publish.
-
-<!-- checkpoint-tail: Flutter Web Offline-First PWA COMPLETE (Phases 1-4, Iteration 2 GO, 626/626 tests, 0 errors, How-To Guide docs/how-to/flutter-web-pwa-guide.md). Old checkpoints compacted; uncommitted changes ready for selective git staging, quick manual offline smoke check on sw.js -r4, and copy of build/web/ to GulajavaMinistudio/miqotul-khoir-tv-masjid-web. -->
-
----
-
-## 📝 Session Checkpoint: 2026-12-09 (Header Overlay Quick-Fix & Smart TV Cursor-Mode Scroll Ergonomics — Iteration 2 `GO`)
-
-- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Phase 4 (`/to-review`) — ✅ Complete (`Iteration 2 Verdict: GO`; all implementation & tests green, awaiting user's `APPROVAL-P4` sign-off / optional `/to-docs` / selective git staging & GitHub Pages copy)
-- **Active Artifacts:**
+  - `docs/adr/0006-firebase-client-api-key-restrictions.md` — Status: ✅ Accepted (Firebase client key Cloud Console restrictions & GitHub Secret Scanning closure policy)
   - `docs/spec/tv-cursor-scroll-ergonomics-spec.md` — Status: ✅ Finalized (`v1.1.0 Revised`, `100/100`)
-  - `docs/audit/tv-cursor-scroll-ergonomics-spec-clarification.md` — Status: ✅ Resolved (`100/100`)
-  - `docs/audit/tv-cursor-scroll-ergonomics-plan-clarification.md` — Status: ✅ Resolved (`100/100`)
-  - `docs/plan/tv-cursor-scroll-ergonomics-plan.md` — Status: 🔄 In Progress (`TASK-001`–`TASK-009` & `VERIFY-P1`–`P4` `[x]`; `APPROVAL-P4` awaiting owner confirmation)
-  - `docs/reviews/tv-cursor-scroll-ergonomics-review.md` — Status: ✅ Approved (`Iteration 2 Verdict: GO`, `12/12` items `RESOLVED`, `9/9` ACs `MET ✅`)
+  - `docs/plan/tv-cursor-scroll-ergonomics-plan.md` — Status: 🔄 In Progress (`TASK-001`–`TASK-009` & `VERIFY-P1`–`P4` `[x]`; `APPROVAL-P4` awaiting owner sign-off)
+  - `docs/reviews/tv-cursor-scroll-ergonomics-review.md` — Status: ✅ Approved (`Iteration 2 Verdict: GO`, `12/12 RESOLVED`, `9/9 AC MET ✅`)
+  - `docs/how-to/flutter-web-pwa-guide.md` & `docs/DEVELOPMENT_WORKFLOW.md` & `docs/ARCHITECTURE.md` — Status: ✅ Updated with `ADR-0006`
 - **Achieved Milestones:**
-  - **Header Overlay Quick-Fix (`/to-quick-fix`):** Fixed `HeaderWidget` (`lib/presentation/widgets/header_widget.dart`) to reserve `188.w` right `AnimatedPadding` when `FullscreenService.isSupported` is true (`2` circular `72.w` overlay buttons on Web) vs `100.w` on Android TV, with geometric non-overlap tests in `test/presentation/pages/main_display_page_test.dart` (`628/628` green).
-  - **Smart TV Cursor-Mode Scroll Ergonomics (Option B, `tv-cursor-scroll-ergonomics`):**
-    - Enabled global pointer/mouse click-drag (`AppScrollBehavior`) and interactive glassmorphism `ScrollbarThemeData` in `IslamicTheme.darkTheme()` wired into `MiqotulKhoirApp`.
-    - Built reusable `TvScrollableArea` (`lib/presentation/widgets/tv_scrollable_area.dart`) with cross-platform `Scrollbar`, Web-only `▲`/`▼` cursor buttons (`isWebOverride ?? kIsWeb`, `Option B`), `ExcludeFocus` D-Pad isolation, `math.max(48.0, ...)` `720p` hit-target floor, `shrinkWrap` support for `Dialog`, `ScrollMetricsNotification` reactivity, `_scrollAnimationToken` rapid-tap accumulation, and safe controller swap/detach reset.
-    - Upgraded `_DropdownPickerDialog` (`location_step.dart`: `maxWidth: 640.w` for 36-char `'Kabupaten Penukal Abab Lematang Ilir'`, `_rowHeight() => math.max(48.0, 64.h)`, auto-jump to selected city, explicit `Tutup`), `_ImamPickerDialog` (`imam_schedule_section.dart`: `itemExtent: 76.h`, auto-jump to `currentImamId`, `Batal`), `SettingsMenuPage` 15-category sidebar (`footerBar` + forwarding `isWebOverride` to all 15 sections), and all 15 Settings sections (`sideRail`, with `TvScrollableArea` placed outside `IgnorePointer` on `WisdomQuoteSection` & `MidnightModeSection`).
-    - Passed Iteration 2 adversarial re-audit (`GO`) with `666/666` passing tests (`+38` new assertions), `0` analyzer errors, `0` formatting diffs across 27 touched files, `impeccable detect []`, Web release build (`√ Built build\web`), and Android debug APK build (`√ Built app-debug.apk`).
+  - Owner applied Google Cloud Console restrictions (**Option A**) for Web (`HTTP referrers`) & Android (`package + SHA-1` + Firebase APIs) and closed GitHub Secret Scanning alert `#2`.
+  - Documented the architecture policy in `docs/adr/0006-firebase-client-api-key-restrictions.md` and synchronized references into `docs/ARCHITECTURE.md`, `docs/how-to/flutter-web-pwa-guide.md` (Step 3 + Related References), and `docs/DEVELOPMENT_WORKFLOW.md` (§4.5 Step 2), verifying zero exposed real `AIza...` keys and zero `CONTEXT.md` `_Avoid_` violations.
+  - Compacted 3 prior 2026-12-09 checkpoints (`HeaderWidget` Web clearance, `tv-cursor-scroll-ergonomics` Iteration 2 `GO`, and zero-issue `dart analyze` cleanup) into the permanent Knowledge Base.
 - **Dead-Ends (Do NOT Repeat):**
-  - Wrapping `TvScrollableArea` inside `ExcludeFocus`/`IgnorePointer` on toggle-OFF Settings sections (`WisdomQuoteSection`, `MidnightModeSection`): renders visible `▲`/`▼` controls that swallow clicks — keep `TvScrollableArea` outside `IgnorePointer`.
-  - Unclamped `.w`/`.h` sizes like `SizedBox(width: 60.w)` or `itemExtent: 64.h` on `720p` TVs (`1280×720` / `1600×720` letterbox): scale factor `0.6667` shrinks them below the `48×48` logical px floor — always wrap minimum hit targets with `math.max(48.0, ...)`.
-  - Naive rapid-tap `animateTo` from live `pixels`: subsequent taps during animation read near-unchanged offsets or share stale `_pendingScrollTarget` — pair `_pendingScrollTarget` with a monotonic `_scrollAnimationToken` and reset both in `didUpdateWidget` on controller swaps.
-  - Using `tester.ensureVisible()` or `find.text()` alone in scroll tests: masks broken scroll buttons (`cacheExtent` renders off-screen items) — assert `controller.offset` deltas, `InkWell.onTap == null` bounds, and actual target taps.
-- **Updated Files:**
-  - Theme & App Root: `lib/core/theme/app_scroll_behavior.dart`, `lib/core/theme/islamic_theme.dart`, `lib/main.dart`
-  - Presentation Widgets & Pages: `lib/presentation/widgets/header_widget.dart`, `lib/presentation/widgets/tv_scrollable_area.dart`, `lib/presentation/pages/setup_wizard/steps/location_step.dart`, `lib/presentation/pages/settings/settings_menu_page.dart`, `lib/presentation/pages/settings/sections/*.dart` (all 15 sections)
-  - Tests: `test/presentation/pages/main_display_page_test.dart`, `test/core/theme/app_scroll_behavior_test.dart`, `test/presentation/widgets/tv_scrollable_area_test.dart`, `test/presentation/pages/setup_wizard/location_step_picker_test.dart`, `test/presentation/pages/settings/settings_menu_scroll_test.dart`, `test/presentation/pages/settings/sections/imam_schedule_scroll_test.dart`, `test/presentation/pages/settings/settings_sections_cursor_scroll_test.dart`
-  - SDLC Docs: `docs/spec/tv-cursor-scroll-ergonomics-spec.md`, `docs/audit/tv-cursor-scroll-ergonomics-{spec,plan}-clarification.md`, `docs/plan/tv-cursor-scroll-ergonomics-plan.md`, `docs/reviews/tv-cursor-scroll-ergonomics-review.md`
+  - See KB Dead-Ends #12–#15 (`TvScrollableArea` inside `IgnorePointer`, unclamped `720p` hit targets, `ensureVisible` test masking, and moving Firebase client keys to `--dart-define` expecting runtime secrecy).
+- **Updated Files (Current Session Docs Delta + Uncommitted Working Tree):**
+  - Docs (2026-12-10): `docs/adr/0006-firebase-client-api-key-restrictions.md`, `docs/ARCHITECTURE.md`, `docs/how-to/flutter-web-pwa-guide.md`, `docs/DEVELOPMENT_WORKFLOW.md`
+  - Uncommitted Prior Code/Tests (2026-12-09): `HeaderWidget` + `TvScrollableArea` + `AppScrollBehavior` + `LocationStep` + `SettingsMenuPage` + 15 Settings sections + `tools/replace_opacity.dart` + `slideshow_section.dart` + `test/preview_test.dart` + 7 widget/theme tests
 - **Decisions Made:**
-  - Confirmed **Option B**: `▲`/`▼` cursor controls render only on Web (`widget.isWebOverride ?? kIsWeb`) when `maxScrollExtent > 1.0`, while `AppScrollBehavior` pointer-drag, interactive `Scrollbar`, picker auto-jump, widened `640.w` location picker, `76.h` imam picker `itemExtent`, `shrinkWrap`, and `Tutup`/`Batal` buttons work across both Web and Android TV.
+  - Keep `lib/firebase_options.dart` and `android/app/google-services.json` committed (`ADR-0006`) while enforcing Google Cloud Console application & API restrictions instead of `--dart-define` wrapping.
 - **Next Action / Pending:**
-  - Owner final sign-off (`APPROVAL-P4` in `docs/plan/tv-cursor-scroll-ergonomics-plan.md`) and optional `/to-docs @docs/spec/tv-cursor-scroll-ergonomics-spec.md`.
-  - Stage and commit changes selectively with user permission (`GEMINI.md`), keeping any local `android/*` toolchain files separate from app/Web changes.
-  - Copy updated `build/web/` (`--base-href "/miqotul-khoir-tv-masjid-web/"`) to `GulajavaMinistudio/miqotul-khoir-tv-masjid-web` for GitHub Pages deployment.
+  - Rebuild `build/web/` (`flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"`) before copying to `GulajavaMinistudio/miqotul-khoir-tv-masjid-web` so the `slideshow_section.dart` edit (and prior `tv-cursor-scroll-ergonomics` changes) are bundled cleanly.
+  - Owner final sign-off (`APPROVAL-P4` in `docs/plan/tv-cursor-scroll-ergonomics-plan.md`), optional `/to-docs @docs/spec/tv-cursor-scroll-ergonomics-spec.md`, and selective `git add` / commit with user approval (`GEMINI.md`).
 
-<!-- checkpoint-tail: HeaderWidget Web overlay clearance fixed (188.w, 628/628) + Smart TV Cursor-Mode Scroll Ergonomics COMPLETE (Spec v1.1.0, Plan v1.1.0, Iteration 2 Review GO, 666/666 tests, 0 analyzer errors, build/web & debug APK ready). Ready for APPROVAL-P4, optional /to-docs, selective commit, and GitHub Pages deploy. -->
-
----
-
-## 📝 Session Checkpoint: 2026-12-09 (Zero-Issue `dart analyze` Quick-Fix Cleanup)
-
-- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Bypass Mode (`/to-quick-fix`) — ✅ Complete (`dart analyze`: **`No issues found!`** across entire repository; `666/666` tests passing)
-- **Active Artifacts:**
-  - `docs/reviews/tv-cursor-scroll-ergonomics-review.md` — Status: ✅ Approved (`Iteration 2 Verdict: GO`, prior milestone)
-  - `docs/plan/tv-cursor-scroll-ergonomics-plan.md` — Status: 🔄 In Progress (`APPROVAL-P4` pending owner sign-off)
-- **Achieved Milestones:**
-  - Cleared all 4 remaining repository-wide `dart analyze` diagnostics with zero suppressions:
-    - `tools/replace_opacity.dart`: used `count` in `stdout.writeln('Updated $count file(s).');` (fixes `unused_local_variable` without triggering `avoid_print`).
-    - `lib/presentation/pages/settings/sections/slideshow_section.dart`: imported `Settings` and explicitly typed `required Settings settings` on `_buildScheduleBlock` (fixes `strict_top_level_inference`).
-    - `test/preview_test.dart`: migrated deprecated `Navigator.onPopPage` to `onDidRemovePage: (route) { didPop = true; }` and replaced `print('Did pop? $didPop');` with real assertion `expect(didPop, isTrue);` (fixes `deprecated_member_use` and `avoid_print`).
-  - Verified clean post-edit gates: `dart format` (`0` changes across 3 modified files), whole-repo `dart analyze` (`No issues found!`), and full `flutter test --reporter=expanded` (**`666 / 666` passed**).
-- **Dead-Ends (Do NOT Repeat):**
-  - None (zero suppressions added; note `tools/replace_opacity.dart` was statically verified and formatted without executing against `lib/`).
-- **Updated Files:**
-  - `tools/replace_opacity.dart` — CLI summary output via `stdout.writeln`
-  - `lib/presentation/pages/settings/sections/slideshow_section.dart` — explicit `Settings` parameter type annotation
-  - `test/preview_test.dart` — `onDidRemovePage` migration + `expect(didPop, isTrue)` assertion
-- **Decisions Made:**
-  - Fixed all 3 independent 1-line diagnostics directly without creating multi-file planning overhead (*Pedantry vs. Mastery*), tightening repository lint baseline cleanly to **0 issues**.
-- **Next Action / Pending:**
-  - Rebuild `build/web/` (`flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"`) if deploying the `slideshow_section.dart` edit to GitHub Pages, or review `APPROVAL-P4` / stage and commit selectively with user approval (`GEMINI.md`).
-
-<!-- checkpoint-tail: Repo-wide dart analyze now reports 0 issues (tools/replace_opacity.dart, slideshow_section.dart, test/preview_test.dart cleaned) and full suite passes 666/666. Ready for final APPROVAL-P4, selective commit, and optional Web bundle rebuild/deploy. -->
+<!-- checkpoint-tail: ADR-0006 (Firebase client API key Cloud Console restrictions + committed config policy) authored & synced across docs; old 2026-12-09 checkpoints compacted into KB (666/666 tests, 0 dart analyze issues). Ready for Web bundle rebuild/deploy, APPROVAL-P4, and selective git commit. -->
 
 ---

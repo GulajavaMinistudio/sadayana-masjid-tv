@@ -411,6 +411,8 @@ flutterfire configure --project=mqotulkhoir7 --platforms=android,web --yes
 dart run sqflite_common_ffi_web:setup
 ```
 
+When committing updated `lib/firebase_options.dart` values, ensure Google Cloud API Key **Application restrictions** (HTTP referrers for Web; Android package + SHA-1 for Android) and **API restrictions** are configured in project `mqotulkhoir7` per [ADR-0006](adr/0006-firebase-client-api-key-restrictions.md) before dismissing any GitHub Secret Scanning alert.
+
 ### 3. Bump Service Worker Cache Version & Build Release Bundle
 
 Before building a new release, increment `CACHE_VERSION` on line 1 of `web/sw.js` (e.g., `'mkt-pwa-v1.4.4+15-r5'`) and confirm any new bundled assets are listed in `CORE_PRECACHE_URLS`. Then run:

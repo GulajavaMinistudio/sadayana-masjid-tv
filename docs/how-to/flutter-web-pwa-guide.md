@@ -58,6 +58,9 @@ git diff lib/firebase_options.dart
 
 Confirm offline telemetry resilience remains intact: `PlatformBootstrapWeb.startTelemetry()` runs post-first-frame inside a `5s` timeout (`kWebTelemetryTimeout`) so offline boots never stall.
 
+> [!NOTE]
+> **GitHub Secret Scanning & Firebase Client API Key Restrictions:** Client Firebase `apiKey` values in `lib/firebase_options.dart` (`AIza...`) are non-secret project identifiers compiled into public `main.dart.js` bundles. Instead of hiding them with `--dart-define`, enforce **Application restrictions** (*HTTP referrers*: `https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/*` for Web; Android package `gulajava.mini.miqotul_khoir_tv` + SHA-1 for Android) and **API restrictions** in Google Cloud Console (`mqotulkhoir7`), then close GitHub Secret Scanning alerts only after verifying those restrictions are active. See [ADR-0006](../adr/0006-firebase-client-api-key-restrictions.md).
+
 ### 4. Bump the Service Worker Cache Version
 
 Before creating a new Web release, increment `CACHE_VERSION` on line 1 of `web/sw.js` (e.g., matching `<app-version>-rN`):
@@ -157,3 +160,4 @@ Without the `--autoplay-policy` flag, `MainDisplayPage` renders `WebAudioUnlockB
 - [ADR-0003: IndexedDB SQLite WASM & BLOB Storage](../adr/0003-sqflite-web-sqlite-wasm-blobs.md)
 - [ADR-0004: CanvasKit JS Build & Local GitHub Pages Release](../adr/0004-github-pages-canvaskit-local-release.md)
 - [ADR-0005: Composition-Root `lib/bootstrap/` Tier & Memory Slideshow](../adr/0005-bootstrap-tier-and-memory-slideshow.md)
+- [ADR-0006: Firebase Client API Key Restrictions & Committed Config Policy](../adr/0006-firebase-client-api-key-restrictions.md)
