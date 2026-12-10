@@ -1,7 +1,7 @@
 ---
 goal: Repository Architecture and Clean Architecture Seams Documentation
 date_created: 2026-10-15
-last_updated: 2026-12-08
+last_updated: 2026-12-10
 status: 'Active'
 tags: ["architecture", "clean-architecture", "polya-topography", "system-map"]
 ---
@@ -17,9 +17,9 @@ This document serves as the canonical architectural map of the repository. It ou
 
 ## 1. Executive Overview & Domain Context
 
-- **System Purpose:** Miqotul Khoir TV (MKT) is an offline-first Android TV digital signage application for mosques. It computes astronomical prayer times with zero internet dependency (Kemenag RI / SIHAT standard with elevation correction), operates a 9-state automatic display machine, and ships a 4-step setup wizard plus a PIN-protected 15-category settings menu operated entirely via D-Pad remote. Primary users: DKM administrators (operators) and congregation (viewers).
+- **System Purpose:** Miqotul Khoir TV (MKT) is an offline-first mosque digital signage application for **Android TV** and **Smart TV / Desktop Web Browsers (PWA)**. It computes astronomical prayer times with zero internet dependency (Kemenag RI / SIHAT standard with elevation correction), operates a 9-state automatic display machine, and ships a 4-step setup wizard plus a PIN-protected 15-category settings menu supporting both D-Pad remote navigation and Web Smart TV cursor-mode scroll ergonomics. Primary users: DKM administrators (operators) and congregation (viewers).
 - **Domain Ubiquitous Language:** The canonical glossary lives in [`CONTEXT.md`](../CONTEXT.md) — 20 terms across 3 groups (Prayer Schedule, Display Features, Mosque Administration), each carrying strict `_Avoid:_` synonym rules that MUST be honoured in code, specs, and user-facing copy. Key concepts: Prayer Time (Subuh, Syuruq, Dhuha, Dzuhur, Ashar, Maghrib, Isya), Pre-Adzan, Adzan, Iqomah, Sholat, Ihtiyat (time correction), Elevation / DPL, Jum'at handling, Display State, Wisdom Quote, Slideshow Announcement, Imam Schedule (imam & khatib), Midnight Standby (power saving), Treasury (Kas Masjid), Running Text.
-- **Target Environments:** Android TV / Smart TV / set-top boxes (primary; published on Google Play as `gulajava.mini.miqotul_khoir_tv`, GPL-3.0). The in-app version is the **single source of truth** `pubspec.yaml` `version:` field, resolved at compile time through [`lib/core/app_version.dart`](../lib/core/app_version.dart) (`AppVersion`) — it is intentionally never restated as a literal here. Windows/Linux/macOS desktop is also supported at runtime via SQLite FFI for development and testing.
+- **Target Environments:** Android TV / Smart TV / set-top boxes (primary; published on Google Play as `gulajava.mini.miqotul_khoir_tv`, GPL-3.0) and an Offline-First Flutter Web PWA (CanvasKit JS + IndexedDB-backed SQLite WASM) deployed on GitHub Pages at `https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/`. The in-app version is the **single source of truth** `pubspec.yaml` `version:` field, resolved at compile time through [`lib/core/app_version.dart`](../lib/core/app_version.dart) (`AppVersion`) — it is intentionally never restated as a literal here. Windows/Linux/macOS desktop is also supported at runtime via SQLite FFI for development and testing.
 
 ---
 
@@ -27,18 +27,18 @@ This document serves as the canonical architectural map of the repository. It ou
 
 | Dimension | Technologies / Tools | Configuration Files |
 | :--- | :--- | :--- |
-| **Primary Language(s)** | Dart (SDK ^3.11.0); Kotlin (Android host layer, JVM target 17) | `pubspec.yaml`, `android/app/build.gradle.kts` |
-| **Core Frameworks** | Flutter 3.47.6 stable (Material); `flutter_bloc` 9.1.1 (Cubit); `flutter_screenutil` 5.9.3 (1920×1080 baseline); `google_fonts` 8.2.1 (Poppins bundled offline) | `pubspec.yaml`, `lib/core/theme/` |
-| **Persistence / Storage** | SQLite via `sqflite` (schema v11, 5 tables); `path_provider` app-directory file storage for slideshow images; bundled JSON seed assets | `lib/data/datasources/database_helper.dart`, `assets/data/` |
-| **Domain Calculation** | `adhan` 2.0.0+1 (astronomical prayer times); `hijri` 3.0.1 (Hijri calendar); `intl` 0.20.3 (id_ID formatting); `crypto` 3.0.7 (SHA-256 PIN hashing) | `pubspec.yaml` |
-| **Audio & Media** | `audioplayers` 6.8.1 + `audioplayers_android_exo` 0.1.4 (pre-adzan/pre-iqomah alerts); `image_picker` 1.2.3 (slideshow images); `marquee` 2.3.0 (running text) | `pubspec.yaml`, `assets/sound/` |
-| **External SaaS** | Firebase Analytics + Crashlytics (project `mqotulkhoir7`; monitoring only, off the critical path) | `firebase.json`, `lib/firebase_options.dart` |
-| **Build & Packaging** | Flutter + Gradle Kotlin DSL; `compileSdk 36`, `minSdk 24`, `targetSdk 36`; multiDex; core library desugaring; release signing via `android/signing.properties` | `android/app/build.gradle.kts`, `android/app/src/main/AndroidManifest.xml` |
-| **Testing Harnesses** | `flutter_test`, `bloc_test` 10.0.0, `mocktail` 1.0.5, `sqflite_common_ffi` 2.4.2+1 (in-memory SQLite), `fake_async` 1.3.3 — 59 test files / 535 tests under `test/` | `test/`, `pubspec.yaml` |
-| **Linter & Formatters** | `flutter_lints` 6.0.0 (recommended Flutter preset; no custom rule overrides) | `analysis_options.yaml` |
+| **Primary Language(s)** | Dart (SDK `^3.11.0`); Kotlin (Android host layer, JVM target 17) | `pubspec.yaml`, `android/app/build.gradle.kts` |
+| **Core Frameworks** | Flutter `3.50.2` stable (Material); `flutter_bloc` `^9.1.2` (Cubit); `flutter_screenutil` `^5.9.3` (1920×1080 baseline); `google_fonts` `^9.0.0` (Poppins bundled offline) | `pubspec.yaml`, `lib/core/theme/` |
+| **Persistence / Storage** | SQLite via `sqflite` `^2.4.6` (IO), `sqflite_common_ffi` `^2.4.7` (desktop), and `sqflite_common_ffi_web` `^1.3.2` (IndexedDB SQLite WASM on Web) — schema v12, 6 tables; `path_provider` `^2.1.6` app-directory storage (IO) / BLOB storage (Web); bundled JSON seed assets | `lib/data/datasources/database_helper.dart`, `assets/data/`, `web/sqlite3.wasm` |
+| **Domain Calculation** | `adhan` `^2.0.0+1` (astronomical prayer times); `hijri` `^3.0.1` (Hijri calendar); `intl` `^0.20.3` (`id_ID` formatting); `crypto` `^3.0.8` (SHA-256 PIN hashing) | `pubspec.yaml` |
+| **Audio, Media & Web** | `audioplayers` `^6.8.1` + `audioplayers_android_exo` `^0.1.4` (pre-adzan/pre-iqomah alerts); `image_picker` `^1.2.4` (slideshow images); `marquee` `^2.3.0` (running text); `web` `^1.1.2` (Web browser JS interop) | `pubspec.yaml`, `assets/sound/`, `lib/core/platform/` |
+| **External SaaS** | Firebase Core `^5.2.0` + Analytics `^13.1.0` + Crashlytics `^6.1.0` (project `mqotulkhoir7`; monitoring only, off the critical path; Crashlytics IO-only) | `firebase.json`, `lib/firebase_options.dart`, `docs/adr/0006-*` |
+| **Build & Packaging** | Android: Flutter + Gradle Kotlin DSL (`compileSdk 37`, `minSdk 24`, `targetSdk 37`, multiDex, release signing); Web: CanvasKit JS (`--pwa-strategy=none`, `--base-href /miqotul-khoir-tv-masjid-web/`) | `android/app/build.gradle.kts`, `web/`, `docs/adr/0004-*` |
+| **Testing Harnesses** | `flutter_test`, `bloc_test` `^10.0.1`, `mocktail` `^1.0.5`, `sqflite_common_ffi` `^2.4.7` (in-memory SQLite), `fake_async` `^1.3.3` — 80 test files / 666 tests under `test/` | `test/`, `pubspec.yaml` |
+| **Linter & Formatters** | `flutter_lints` `^6.0.0` (recommended Flutter preset; no custom rule overrides) | `analysis_options.yaml` |
 
-> [!WARNING]
-> **Deliberate dev-dependency boundary:** `lib/main.dart` imports `package:sqflite_common_ffi/sqflite_ffi.dart` to install the desktop SQLite factory, while `sqflite_common_ffi` is declared only under `dev_dependencies`. The analyzer reports this as `depend_on_referenced_packages`. It is **intentionally not "fixed"**: promoting the package to `dependencies` makes the transitive `sqlite3` package compile SQLite from C source and bundle `libsqlite3.so` into every Android APK (**+1.65 MB** measured, 41.24 → 42.89 MB) for a code path that never executes on Android TV. See §8.4 `EX-005` for the full rationale and the measured A/B evidence.
+> [!NOTE]
+> **Desktop SQLite FFI packaging note:** `pubspec.yaml` currently declares `sqflite_common_ffi: ^2.4.7` under `dependencies:` (alongside `sqflite_common_ffi_web: ^1.3.2`), so `dart analyze` reports **0** `depend_on_referenced_packages` infos. Earlier Android-only APK sizing history (**41.24 → 42.89 MB (+1.65 MB)** when `sqlite3` `code_assets` bundles `libsqlite3.so`) is preserved in §8.4 `EX-005` for future APK size audits.
 
 ---
 
@@ -50,17 +50,18 @@ This document serves as the canonical architectural map of the repository. It ou
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ RUNTIME HOST — Android TV / Smart TV / Set-Top Box                         │
-│ D-Pad remote input · 1920×1080 landscape · 100% offline runtime            │
+│ RUNTIME HOSTS — Android TV (Primary IO) · Smart TV / Browser Web PWA       │
+│ D-Pad + cursor scroll ergonomics · 1920×1080 16:9 · 100% offline runtime   │
 └────────────────────────────────────────────────────────────────────────────┘
-                                    │  Flutter runtime (landscape-locked)
+                                    │  PlatformBootstrap (IO vs Web WASM)
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ PRESENTATION — lib/presentation/           [Interface Adapters]            │
 │ Cubits: PrayerTime · DisplayState (1s tick) · Settings (global)            │
 │         SetupWizard · SlideshowSection · ImamSchedule (page-scoped)        │
 │ Pages:  Splash ▶ SetupWizard (4 steps) ▶ MainDisplay (9 layouts)           │
-│         15 settings sections · D-Pad navigation · ScreenUtil 1920×1080     │
+│         15 settings sections · TvScrollableArea · AppScrollBehavior        │
+│ Web UI: WebViewportFrame · WebPortraitGuidanceOverlay · MemorySlideshow    │
 └────────────────────────────────────────────────────────────────────────────┘
                                     │  depends on abstract ports (DIP)
                                     ▼
@@ -68,19 +69,19 @@ This document serves as the canonical architectural map of the repository. It ou
 │ DOMAIN CORE — lib/domain/         [Entities · Use Cases · Ports]           │
 │ 13 Entities (Equatable) · sealed DisplayState hierarchy = 9 states         │
 │ 2 Use Cases: CalculatePrayerTimes · EvaluateDisplayState (pure)            │
-│ 8 Ports: 6 Repository interfaces + 2 Service interfaces                    │
+│ 9 Ports: 6 Repository interfaces + 3 Service interfaces                    │
 └────────────────────────────────────────────────────────────────────────────┘
                                     │  implements ports (DIP)
                                     ▼
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ DATA ADAPTERS — lib/data/         [Adapters · Frameworks & Drivers]        │
-│ 6 Repository Impls ▶ 7 Local Data Sources ▶ SQLite "miqotul_khoir.db" v11  │
-│ 2 Service Impls: AudioAlert · SlideshowFileStorage (app file storage)      │
+│ 6 Repository Impls ▶ 6 Local Data Sources ▶ DBHelper "miqotul_khoir.db" v12│
+│ 3 Service Impls: AudioAlert · ErrorReporting · SlideshowStorage (IO/BLOB)  │
 │ Seed assets: cities.json (514) · wisdom_quotes.json (11) · Poppins         │
 └────────────────────────────────────────────────────────────────────────────┘
 
-Outbound (monitoring, non-critical path): Firebase Analytics + Crashlytics ▶ Cloud
-Composition root: lib/main.dart — manual DI (RepositoryProvider ×7 · BlocProvider ×3)
+Outbound (monitoring, non-critical path): Firebase Analytics (IO+Web) / Crashlytics (IO)
+Composition root: lib/bootstrap/ + lib/main.dart — RepositoryProvider ×10 · BlocProvider ×3
 ```
 
 ### 3.2 Domain Display State Machine (9 States)
@@ -143,14 +144,14 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 
 ### 5.1 Standard Request/Execution Flow
 
-1. **App Bootstrap (cold start)** — `main()` executes in order: Flutter binding → `GoogleFonts.config.allowRuntimeFetching = false` → desktop-only SQLite FFI factory → `intl` `id_ID` locale → database warm-up → landscape orientation lock → `Firebase.initializeApp` → Crashlytics error handlers → `runApp` → post-first-frame `logAppOpen`.
+1. **App Bootstrap (cold start)** — `main()` executes in order: Flutter binding → `GoogleFonts.config.allowRuntimeFetching = false` → `intl` `id_ID` locale → `createPlatformBootstrap().initialize()` (IO: desktop SQLite FFI + DB warm-up + landscape lock + Firebase + Crashlytics; Web: `databaseFactoryFfiWeb` SQLite WASM + DB warm-up + offline-safe Firebase init) → `runApp(MiqotulKhoirApp(...))` → post-first-frame `bootstrap.startTelemetry()`.
 2. **Initial Routing (first-run gate)** — `SplashPage` waits 2 s for branding, then reads `SettingsRepository.isFirstRun()`: first run (or read failure) routes to `SetupWizardPage`; otherwise it reloads `SettingsCubit` from the database and routes to `MainDisplayPage`.
-3. **Dependency Wiring** — repository providers feed use cases and Cubits; global Cubits live for the app lifetime, page-scoped Cubits are created inside feature pages.
+3. **Dependency Wiring** — 10 `RepositoryProvider`s (7 data/storage ports + 3 `lib/core/platform/` services) feed use cases and 3 global Cubits owned by `_MiqotulKhoirAppState` (surviving `ScreenUtilInit` viewport resizes / fullscreen toggles); page-scoped Cubits are created inside feature pages.
 4. **Prayer-Time Calculation** — `PrayerTimeCubit` → `CalculatePrayerTimesUseCase` → `SettingsRepository` (SQLite) → astronomical calculation via `adhan` + `hijri` → manual ihtiyat corrections and elevation (DPL) applied → `DailyPrayerTimes` emitted; refreshed by a midnight timer.
 5. **Display State Loop** — `DisplayStateCubit` ticks every 1 s → `EvaluateDisplayStateUseCase.evaluate(now, dailyPrayerTimes, transitionConfig, ...)` applies the priority order from §3.2 → one of 9 sealed states is emitted → `MainDisplayPage` switches to the matching layout.
-6. **Persistence Flow** — Cubit → repository port → repository implementation → local data source → `sqflite` (transactions; foreign keys enforced via `PRAGMA foreign_keys = ON`).
-7. **Media & File Flow** — slideshow images are copied into app-document storage with metadata rows in `slideshow_images`; alert audio plays bundled `assets/sound/` files.
-8. **Observability** — Crashlytics captures fatal framework and uncaught async errors; Analytics only logs `app_open` after the first frame (non-blocking by design).
+6. **Persistence Flow** — Cubit → repository port → repository implementation → local data source → `sqflite` / `sqflite_common_ffi_web` (transactions; foreign keys enforced via `PRAGMA foreign_keys = ON`).
+7. **Media, File & Audio Flow** — slideshow images are stored in app-document files on IO or SQLite BLOBs (`slideshow_image_blobs`, capped at `5 MB` per slot) on Web, linked via `slideshow_images` metadata rows and hydrated into `StoredSlideshowImage`; alert audio plays bundled `assets/sound/` files, integrating `AudioUnlockController` on Web browsers with autoplay restrictions.
+8. **Observability** — `ErrorReportingService` delegates fatal framework and uncaught async errors to Crashlytics on IO (and safe no-op on Web); Analytics only logs `app_open` after the first frame (non-blocking, with a 5 s offline-safe timeout on Web).
 
 ### 5.2 Architectural Invariants
 
@@ -159,11 +160,11 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 | INV-001 | **Dependency Rule** — `lib/domain/` is pure Dart | Verified: domain imports only `dart:*`, `equatable`, `intl`, `adhan`, `hijri`; zero Flutter/SQLite/Firebase imports |
 | INV-002 | **Presentation never imports `lib/data/`** | Verified by import scan; `lib/main.dart` is the only wiring point (DIP) |
 | INV-003 | **Data never imports `lib/presentation/`** | Verified by import scan |
-| INV-004 | **Ports are the only cross-boundary contract** | 6 repository + 2 service abstract interfaces live in `lib/domain/` |
+| INV-004 | **Ports are the only cross-boundary contract** | 6 repository + 3 service abstract interfaces (`AudioAlertService`, `SlideshowFileStorageService`, `ErrorReportingService`) live in `lib/domain/` |
 | INV-005 | **Async Cubit lifecycle safety** | Convention after the `emit-after-close` incident: `if (isClosed) return;` before every post-`await` `emit()` — **31 guards across all 6 Cubits** (8 `ImamScheduleCubit`, 11 `SlideshowSectionCubit`, 7 `SettingsCubit`, 2 `SetupWizardCubit`, 2 `PrayerTimeCubit`, 1 `DisplayStateCubit`); 29 were added by the 2026-06-20 remediation, 2 pre-date it in `PrayerTimeCubit` (the reference implementation) |
 | INV-006 | **100% offline runtime** | Fonts, cities, quotes, and sounds are bundled; no runtime network fetch; Firebase is non-blocking and not required for any feature |
 | INV-007 | **Database integrity & versioning** | `_databaseVersion = 12` with sequential `if (oldVersion < N)` migrations (additive `slideshow_image_blobs` table on v12); FK enforcement on; `settings` is a singleton row (`CHECK (id = 1)`) |
-| INV-008 | **TV-safe rendering** | ScreenUtil baseline 1920×1080 (`.sp/.w/.h/.r` everywhere); landscape lock; minimum 48×48 logical-pixel targets; anti burn-in (dimmed Sholat screen, Midnight drift) |
+| INV-008 | **TV-safe & Web cursor-ergonomic rendering** | ScreenUtil baseline 1920×1080 (`.sp/.w/.h/.r` everywhere); landscape lock / 16:9 `WebViewportFrame`; minimum 48×48 logical-pixel targets; `AppScrollBehavior` (touch + mouse drag) + `TvScrollableArea` (Web `▲`/`▼` controls + `Scrollbar`); anti burn-in (dimmed Sholat screen, Midnight drift) |
 | INV-009 | **Timer lifecycle symmetry** | Every timer started by a Cubit (tick timers, countdowns) is cancelled in `close()`/`dispose()`; `PrayerTimeCubit` is the reference implementation |
 
 ---
@@ -174,41 +175,42 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 
 ```text
 [Project Root]
-├── lib/
-│   ├── bootstrap/                   # Composition-root platform factories (IO vs Web WASM/Firebase)
+├── lib/                             # 151 Dart files total
+│   ├── bootstrap/                   # 5 files: Composition-root platform factories (IO vs Web WASM/Firebase)
 │   ├── core/app_version.dart        # Build-identity seam over the compile-time FLUTTER_BUILD_NAME/NUMBER dart-defines (pubspec.yaml = single source of truth)
-│   ├── core/platform/               # Web/IO conditional seams (WakeLock, Fullscreen, AudioUnlock)
-│   ├── core/theme/                  # Islamic colors, typography, ThemeData, TV safe area
-│   ├── data/
-│   │   ├── datasources/             # DatabaseHelper singleton v12 + 6 local data sources
+│   ├── core/platform/               # 12 files: Web/IO conditional seams (WakeLock, Fullscreen, AudioUnlock)
+│   ├── core/theme/                  # 5 files: Islamic colors, typography, ThemeData (scrollbarTheme), AppScrollBehavior, TV safe area
+│   ├── data/                        # 31 files
+│   │   ├── datasources/             # DatabaseHelper singleton v12 (6 tables) + 6 local data sources
 │   │   ├── models/                  # 6 SQLite row models (fromMap/toMap)
 │   │   ├── repositories/            # 6 port implementations
-│   │   └── services/                # AudioAlert, ErrorReporting & SlideshowFileStorage (IO + Web BLOB)
-│   ├── domain/
+│   │   └── services/                # 12 files: AudioAlert, ErrorReporting (IO + Web) & SlideshowFileStorage (IO + Web BLOB)
+│   ├── domain/                      # 25 files
 │   │   ├── entities/                # 13 Equatable entities (incl. 9-state sealed DisplayState)
 │   │   ├── errors/                  # WebStorageUnavailableException (pure Dart)
 │   │   ├── repositories/            # 6 abstract ports
 │   │   ├── services/                # 3 abstract ports (AudioAlert, SlideshowFileStorage, ErrorReporting)
 │   │   └── usecases/                # CalculatePrayerTimes, EvaluateDisplayState
-│   ├── presentation/
-│   │   ├── cubits/                  # 6 Cubits (3 global + 3 page-scoped)
-│   │   ├── pages/                   # Splash, MainDisplay (9 layouts), SetupWizard, Settings
-│   │   └── widgets/                 # Reusable TV + Web viewport/banner/memory-image widgets
-│   ├── firebase_options.dart        # Generated FlutterFire configuration
+│   ├── presentation/                # 70 files
+│   │   ├── cubits/                  # 15 files: 6 Cubits (3 global + 3 page-scoped) + states
+│   │   ├── pages/                   # 35 files: Splash, MainDisplay (9 layouts), SetupWizard, Settings (15 sections)
+│   │   └── widgets/                 # 20 files: TV + Web widgets (TvScrollableArea, WebViewportFrame, banners, memory-image)
+│   ├── firebase_options.dart        # Generated FlutterFire configuration (see ADR-0006)
 │   └── main.dart                    # Composition root + app bootstrap
-├── test/                            # Mirrors lib/ + architecture purity & Kemenag guards
-│   ├── analysis/                   # Kemenag SIHAT, AppVersion & Web import-purity guards
+├── test/                            # 80 test files (666 tests) mirroring lib/ + architecture & Kemenag guards
+│   ├── analysis/                    # Kemenag SIHAT, AppVersion & Web import-purity guards
 │   ├── bootstrap/                   # PlatformBootstrap contract & Web telemetry fallback tests
 │   ├── core/ · data/ · domain/ · presentation/   # Mirror of lib/ layers
 │   └── preview_test.dart · widget_test.dart      # Root-level smoke tests
 ├── assets/                          # data (JSON), fonts (Poppins ×5), images, sound
 ├── android/                         # Android TV host project (Gradle Kotlin DSL)
-├── web/                             # Static PWA host (index.html, manifest.json, sw.js, .nojekyll, sqlite3.wasm, sqflite_sw.js, icons)
+├── web/                             # Static PWA host (index.html, flutter_bootstrap.js, manifest.json, sw.js, .nojekyll, sqlite3.wasm, sqflite_sw.js, icons)
 ├── spec/                            # 6 technical specifications (SDLC history)
 ├── plan/                            # Feature / bugfix implementation plans
 ├── docs/                            # Guides + specs + plans + this architecture map
-│   └── adr/                         # Architecture Decision Records (0001–0005)
-├── tools/                           # One-off Python/Dart automation scripts
+│   ├── adr/                         # Architecture Decision Records (0001–0006)
+│   └── how-to/                      # Operational guides (flutter-web-pwa-guide.md)
+├── tools/                           # Seed scripts, codemods & local Web subpath server (serve_web_subpath.dart)
 ├── landingpage/                     # Static HTML promo & user-guide pages
 ├── .agents/ · .commandcode/         # AI-agent SDLC toolkit (skills, rules, instructions)
 └── [root files]                     # pubspec.yaml, analysis_options.yaml, firebase.json, AGENTS.md, README.md, ...
@@ -222,35 +224,36 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 | `lib/domain/` | Entities, errors, use cases & ports | Entities + Use Cases (Core) | Pure Dart (`equatable`, `intl`, `adhan`, `hijri`) | Zero Flutter, SQLite, Firebase, `dart:io`, `dart:js_interop`, or `package:web` imports (verified); no dependency on outer layers |
 | `lib/data/` | SQLite, file/BLOB & audio/reporting adapters | Interface Adapters + Frameworks & Drivers | `lib/domain/`, `sqflite*`, `path_provider`, `audioplayers`, `image_picker`, `firebase_crashlytics` (IO only via conditional factory) | Implements domain ports; must not import `lib/presentation/` or `lib/core/` (verified) |
 | `lib/presentation/` | Cubits, pages, widgets | Interface Adapters (presenters) | `lib/domain/`, `lib/core/`, `flutter_bloc`, ScreenUtil | **Zero `dart:io`, zero conditional imports, zero `lib/data/` imports** (verified); feature pages use page-scoped Cubits |
-| `lib/core/` | Islamic theme tokens, TV sizing helpers, `AppVersion` seam, and conditional Web/IO platform services (`platform/`) | Shared UI & Platform Primitives | Flutter SDK (+ `dart:js_interop` / `package:web` inside `platform/*_web.dart` only) | Zero `data`/`domain`/`presentation` imports (verified); `pubspec.yaml` is the single source of truth for in-app version resolved via `AppVersion` |
+| `lib/core/` | Islamic theme tokens, TV sizing helpers, `AppScrollBehavior`, `AppVersion` seam, and conditional Web/IO platform services (`platform/`) | Shared UI & Platform Primitives | Flutter SDK (+ `dart:js_interop` / `package:web` inside `platform/*_web.dart` only) | Zero `data`/`domain`/`presentation` imports (verified); `pubspec.yaml` is the single source of truth for in-app version resolved via `AppVersion` |
 | `test/` | Automated suites mirroring `lib/` | Verification | All layers + `bloc_test`, `mocktail`, `sqflite_common_ffi`, `fake_async` | In-memory SQLite for repository tests; mirrors `lib/` layer-for-layer (`test/{bootstrap,core,data,domain,presentation}`) plus `test/analysis/` |
-| `web/` | Static Offline-First PWA host (CanvasKit JS target under subpath `/miqotul-khoir-tv-masjid-web/`) | Frameworks & Drivers | Static Web assets (`index.html`, `manifest.json`, `sw.js`, `.nojekyll`, `sqlite3.wasm`, `sqflite_sw.js`, icons) | Zero COOP/COEP assumption; relative `./` asset paths; silent background SW update (`D-005`) |
+| `web/` | Static Offline-First PWA host (CanvasKit JS target under subpath `/miqotul-khoir-tv-masjid-web/`) | Frameworks & Drivers | Static Web assets (`index.html`, `flutter_bootstrap.js`, `manifest.json`, `sw.js`, `.nojekyll`, `sqlite3.wasm`, `sqflite_sw.js`, icons) | Zero COOP/COEP assumption; relative `./` asset paths; silent background SW update (`D-005`) |
 | `assets/` | Seed JSON, fonts, images, alert sounds | Resources | — | `cities.json` (514 records) · `wisdom_quotes.json` (11 catalog) · Poppins ×5 weights bundled for offline use · 1 alert sound |
 | `spec/` · `plan/` | SDLC artifacts (specs, plans) | Documentation | — | Historical documents may drift from code; code is the source of truth |
-| `docs/` | Architecture map, ADRs, guides | Documentation | — | `ARCHITECTURE.md` (this file) is the canonical topology; `adr/` holds Accepted decision records |
-| `tools/` | One-off automation scripts (city seeding, codemods) | Tooling | — | Not part of the shipped application |
+| `docs/` | Architecture map, ADRs, guides | Documentation | — | `ARCHITECTURE.md` (this file) is the canonical topology; `adr/` holds Accepted decision records; `how-to/` holds Web PWA guides |
+| `tools/` | Seed scripts, codemods, and local Web subpath verification server (`serve_web_subpath.dart`) | Tooling | — | Not part of the shipped application |
 | `landingpage/` | Static HTML promo & user-guide pages | Auxiliary | — | `index.html`, `panduan.html` + assets |
-| `android/` | Android TV host project | Frameworks & Drivers | — | LEANBACK launcher; `minSdk 24` / `targetSdk 36`; Firebase Gradle plugins |
+| `android/` | Android TV host project | Frameworks & Drivers | — | LEANBACK launcher; `compileSdk 37` / `minSdk 24` / `targetSdk 37`; Firebase Gradle plugins |
 
 ---
 
 ## 7. Key Configuration Files & Entry Points
 
-- **App Initialization:** `lib/main.dart` — bootstrap order: Flutter binding → Google Fonts offline lock → desktop SQLite FFI (Windows/Linux/macOS only) → `intl` `id_ID` locale → database warm-up → landscape lock → Firebase init → Crashlytics handlers → `runApp` → post-frame `logAppOpen`.
+- **App Initialization:** `lib/main.dart` + `lib/bootstrap/platform_bootstrap.dart` — bootstrap order: Flutter binding → Google Fonts offline lock → `intl` `id_ID` locale → `createPlatformBootstrap().initialize()` (IO: desktop SQLite FFI + DB warm-up + landscape lock + Firebase/Crashlytics; Web: `databaseFactoryFfiWeb` SQLite WASM + DB warm-up + offline-safe Firebase init) → `runApp` → post-frame `bootstrap.startTelemetry()`.
 - **Routing / First-Run Gate:** `lib/presentation/pages/splash_page.dart` — 2 s branding delay, `isFirstRun()` check, error fallback to the setup wizard.
 - **Database / Migrations:** `lib/data/datasources/database_helper.dart` — v12, sequential `if (oldVersion < N)` chain, platform-aware path (`getDatabasesPath()` on IO vs. `'miqotul_khoir.db'` on Web IndexedDB), tables: `settings` (singleton), `cities` (seeded), `slideshow_images`, `slideshow_image_blobs`, `imams`, `imam_schedules`; indexes `idx_cities_province`, `idx_cities_name`.
 - **Seed Data Assets:** `assets/data/cities.json` (514 city/kabupaten records with elevation) · `assets/data/wisdom_quotes.json` (11-item Quran/Hadith catalog).
-- **Android TV Host:** `android/app/src/main/AndroidManifest.xml` (`LEANBACK_LAUNCHER` intent filter; leanback and touchscreen features declared optional; TV banner) · `android/app/build.gradle.kts` (applicationId `gulajava.mini.miqotul_khoir_tv`, SDK levels, release signing, Firebase plugins).
-- **Firebase:** `lib/firebase_options.dart` · `firebase.json` · `android/app/google-services.json` (project `mqotulkhoir7`).
+- **Android TV Host:** `android/app/src/main/AndroidManifest.xml` (`LEANBACK_LAUNCHER` intent filter; leanback and touchscreen features declared optional; TV banner) · `android/app/build.gradle.kts` (applicationId `gulajava.mini.miqotul_khoir_tv`, `compileSdk 37` / `minSdk 24` / `targetSdk 37`, release signing, Firebase plugins).
+- **Web PWA Host:** `web/` (`index.html`, `flutter_bootstrap.js`, `manifest.json`, `sw.js`, `.nojekyll`, `sqlite3.wasm`, `sqflite_sw.js`) — deployed statically on GitHub Pages at `https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/`; local verification harness at `tools/serve_web_subpath.dart` (documented in `docs/how-to/flutter-web-pwa-guide.md`).
+- **Firebase:** `lib/firebase_options.dart` · `firebase.json` · `android/app/google-services.json` (project `mqotulkhoir7`; client API key restrictions governed by `ADR-0006`).
 - **Static Analysis:** `analysis_options.yaml` (`flutter_lints` 6.0.0 preset; excludes platform folders; no custom rule overrides).
-- **CI / Build Pipeline:** none checked in — neither `.github/` nor any CI runner exists. Quality gates run locally per §8.2: `dart analyze` → `flutter test --reporter=expanded` → `dart format --output=none --set-exit-if-changed lib test` → `flutter build apk`.
+- **CI / Build Pipeline:** none checked in — neither `.github/` nor any CI runner exists. Quality gates run locally per §8.2: `dart analyze` → `flutter test --reporter=expanded` → `dart format --output=none --set-exit-if-changed lib test` → `flutter build apk` / `flutter build web --release --pwa-strategy=none --base-href /miqotul-khoir-tv-masjid-web/`.
 - **Release Signing:** `android/signing.properties` supplies `storeFile` / `storePassword` / `keyAlias` / `keyPassword` to the Gradle `release` signing config. **The file was tracked in git and is absent from `.gitignore`** — mitigated on 2026-10-22 (gitignored + untracked), but keystore rotation and history purge remain open — see §8.6 `EX-001`.
 
 ---
 
 ## 8. Mechanical Quality Constraints, Verification Commands & Ratchets
 
-*Quality bars are enforced mechanically via speed-tiered commands, non-regressing ratchets, and Floor-Guard anti-tampering rules. Every baseline in this section was **measured**, not estimated, on 2026-10-22 against Flutter 3.47.6 stable / Dart SDK ^3.11.0 on Windows.*
+*Quality bars are enforced mechanically via speed-tiered commands, non-regressing ratchets, and Floor-Guard anti-tampering rules. Static analysis, formatting, and test baselines in this section were last re-measured on **2026-12-10** against Flutter `3.50.2` stable / Dart SDK `^3.11.0` on Windows (release APK size remains baselined from the 2026-10-22/23 arm64 measurement).*
 
 > [!IMPORTANT]
 > The `check:fast` / `check:task` / `check:full` tiers below are **mapped onto this repository's real Dart/Flutter toolchain**. They are not shell aliases — run the exact CLI commands shown. No CI runner is checked in (§7), so these gates are executed locally by the developer or agent.
@@ -259,7 +262,7 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 
 - **Zero Suppressions:** No `// ignore:` or `// ignore_for_file:` directives added to silence analyzer findings; no `analysis_options.yaml` rule weakened or excluded to hide a diagnostic.
 - **Zero Test Weakening:** No `skip:` markers, no `xdescribe` / `xtest`, no deleted failing tests, no stripped assertions.
-- **Zero Unimplemented Stubs:** No `TODO` / `FIXME` placeholders in shipped Dart code. *(Verified: 0 occurrences across all 114 files in `lib/`.)*
+- **Zero Unimplemented Stubs:** No `TODO` / `FIXME` placeholders in shipped Dart code. *(Verified: 0 occurrences across all 151 Dart files in `lib/`.)*
 - **Zero Secrets in VCS:** No credential material committed to the repository. *(Locally mitigated 2026-10-22 — the signing properties file is gitignored and untracked. **Still open:** keystore rotation and history purge require owner action — see §8.6 `EX-001`.)*
 - **Zero Bar-Lowering:** Agents MUST NEVER lower the numeric floors recorded in §8.3, weaken `analysis_options.yaml`, or relax an assertion to make a gate pass.
 
@@ -271,22 +274,22 @@ Frameworks & Drivers (DB, Web Server, UI Runtimes)
 | **`check:task`** | `< 90s` | End of each Vertical Tracer Bullet | `dart analyze` + `flutter test <scoped paths> --reporter=expanded` |
 | **`check:full`** | `< 5m` | Macro Phase Checkpoint / `/to-review` / pre-release | `dart analyze` + `flutter test --reporter=expanded` + `dart format --output=none --set-exit-if-changed lib test` + `flutter build apk --debug` |
 
-Measured reference: the full `flutter test` suite (59 files, 535 tests) completes in **≈ 26 s**; `check:full` is therefore dominated by the APK build step.
+Measured reference: the full `flutter test --reporter=expanded` suite (**80 files, 666 tests**) completes in **≈ 32.7 s** on Windows; `check:full` is therefore dominated by the APK or Web release build step.
 
 > [!WARNING]
 > **Never run `dart format .` at the repository root.** It crashes with `PathNotFoundException` while walking `build/` (Flutter plugin transform artifacts). Always scope it to `dart format lib test`. The pre-commit checklist in `docs/DEVELOPMENT_WORKFLOW.md` was corrected to the scoped form on 2026-10-22.
 
 ### 8.3 Non-Regressing Quality Ratchets (Measure & Hold)
 
-*Each baseline below was measured on 2026-10-22 and is an immutable floor — the test and formatting metrics were re-measured on 2026-10-23 (about-page-version-drift plan TASK-014). Metrics may only improve (ratchet up), never regress.*
+*Each baseline below is an immutable non-regressing floor (most recently re-measured on **2026-12-10** for analyzer, tests, and formatting; APK binary size baselined 2026-10-22). Metrics may only improve (ratchet up), never regress.*
 
 | Metric / Dimension | Current Ratchet Floor | Required Direction | Checked By |
 | :--- | :--- | :--- | :--- |
 | **Analyzer Errors** | `0` | Must not grow (`= 0`) | `dart analyze` |
-| **Analyzer Warnings** | `1` | Must not grow (`<= 1`) | `dart analyze` |
-| **Analyzer Infos** | `4` | Must not grow (`<= 4`) | `dart analyze` |
-| **Passing Tests** | `562 / 562` (61 files) | Must not drop | `flutter test --reporter=expanded` |
-| **Unformatted Dart Files (`lib` + `test`)** | `15` | Must not grow (`<= 15`) | `dart format --output=none --set-exit-if-changed lib test` |
+| **Analyzer Warnings** | `0` | Must not grow (`= 0`) | `dart analyze` |
+| **Analyzer Infos** | `0` | Must not grow (`= 0`) | `dart analyze` |
+| **Passing Tests** | `666 / 666` (80 files) | Must not drop | `flutter test --reporter=expanded` |
+| **Unformatted Dart Files (`lib` + `test`)** | `10` *(all in `test/`)* | Must not grow (`<= 10`) | `dart format --output=none --set-exit-if-changed lib test` |
 | **TODO / FIXME in `lib/`** | `0` | Must not grow (`= 0`) | `grep -r "TODO\|FIXME" lib/` |
 | **Domain Purity Violations** (`lib/domain/` importing Flutter / SQLite / Firebase) | `0` | Must not grow (`= 0`) | import scan over `lib/domain/**` |
 | **`presentation → data` Import Violations** | `0` | Must not grow (`= 0`) | import scan over `lib/presentation/**` |
@@ -305,7 +308,7 @@ Measured reference: the full `flutter test` suite (59 files, 535 tests) complete
 
 | ID | Rule / Check Bypassed | File Path & Line | Technical Rationale | Approved By | Expires On |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `EX-005` | **Dependency Correctness** — `depend_on_referenced_packages` info lint | `lib/main.dart:11` | `sqflite_common_ffi` is imported by production code but is deliberately kept in `dev_dependencies`. Promoting it to `dependencies` **does** clear the lint, but the transitive `sqlite3` package (3.5.2) compiles SQLite from C source via `code_assets`, so the Android release build then bundles `libsqlite3.so` into **every** APK. Measured A/B on 2026-10-22: **41.24 MB → 42.89 MB (+1.65 MB, +4.0%)** for a code path that never executes on Android TV (guarded by `Platform.isWindows/isLinux/isMacOS`). The `sqlite3` package exposes no opt-out for native-asset bundling, and Dart conditional imports cannot express desktop-vs-mobile (there is no `dart.library.desktop`). Keeping it a dev-dependency is the smaller, YAGNI-correct trade-off for the shipped Android TV artifact. No suppression directive was added — the lint is left visible and documented here. | *Pending maintainer approval* | *Proposed 2027-01-20 (90 days)* |
+| `EX-005` | **Dependency Correctness (Historical)** — `depend_on_referenced_packages` info lint | `lib/main.dart:11` *(now in `lib/bootstrap/platform_bootstrap_factory_io.dart`)* | **Current state (2026-12-10):** `sqflite_common_ffi` (`^2.4.7`) is declared under `dependencies:` in `pubspec.yaml` (alongside `sqflite_common_ffi_web: ^1.3.2`), so `dart analyze` reports **0** infos. **Historical A/B measurement (2026-10-22) preserved for future APK-only audits:** keeping `sqflite_common_ffi` only under `dev_dependencies` saves **+1.65 MB** (41.24 → 42.89 MB, +4.0%) by avoiding transitive `sqlite3` `code_assets` bundling `libsqlite3.so` into Android APKs for a desktop-only (`Platform.isWindows/isLinux/isMacOS`) path. Re-evaluate before re-baselining the Android APK size floor. | *Historical record (re-evaluate before next Android APK release)* | *Superseded in `pubspec.yaml` `dependencies:` (keep record for APK audit)* |
 
 ### 8.5 Resolved Floor-Guard Violations (2026-10-22 Remediation)
 
@@ -331,21 +334,21 @@ Measured reference: the full `flutter test` suite (59 files, 535 tests) complete
 ## 9. Architectural Health & Known Seams
 
 - **Primary Seams:**
-  - **Domain ports** — 6 repository interfaces + 2 service interfaces; new capabilities enter through a new port/adapter pair.
+  - **Domain ports** — 6 repository interfaces + 3 service interfaces; new capabilities enter through a new port/adapter pair.
   - **Sealed `DisplayState`** — new display modes are additive: state class + evaluation window + layout.
   - **Versioned settings singleton** — optional features add columns through a new `if (oldVersion < N)` migration block.
-  - **Composition root** — `lib/main.dart` is the single registration point for new repositories and Cubits.
-  - **Page-scoped Cubit pattern** — feature sections (Slideshow, Imam Schedule) instantiate and dispose their own Cubit locally.
+  - **Composition root** — `lib/bootstrap/` + `lib/main.dart` form the single registration point for platform adapters, repositories, and global Cubits.
+  - **Page-scoped Cubit pattern** — feature sections (Setup Wizard, Slideshow, Imam Schedule) instantiate and dispose their own Cubit locally.
 - **Technical Debt / Hotspots:**
   - **Critical — signing credentials in version control:** `android/signing.properties` was committed with non-empty `storePassword` / `keyPassword` and was not covered by `.gitignore`, publishing the release signing credentials to both public remotes. Mitigated locally on 2026-10-22 (gitignored + untracked); **keystore rotation and history purge still require owner action** — see §8.6 `EX-001`.
-  - **Packaging hygiene:** `sqflite_common_ffi` remains a dev-dependency imported by `lib/main.dart` — deliberately, because promoting it costs +1.65 MB of native SQLite in every shipped APK (§8.4 `EX-005`).
+  - **Packaging hygiene:** `sqflite_common_ffi` (`^2.4.7`) currently lives in `pubspec.yaml` `dependencies:` (eliminating the `depend_on_referenced_packages` info); when preparing the next Android-only release APK audit, check its +1.65 MB `libsqlite3.so` footprint against the §8.3/§8.4 `EX-005` baseline.
   - **In-app version binding:** `pubspec.yaml` is the single source of truth for the version displayed in-app, resolved via the `lib/core/app_version.dart` (`AppVersion`) seam; the historical about-page version drift (literal `'1.2.2'`/`'5'`) was eliminated by the about-page-version-drift plan and is enforced by `test/analysis/app_version_consistency_test.dart` (manifest-parity oracle + structural anti-regression scan).
   - **Unminified release build:** `isMinifyEnabled = false` and `isShrinkResources = false` mean R8 never runs; the APK-size ratchet is baselined against the current unminified build at **41.24 MB** (§8.3) — enabling minification later will read as a *regression* against that floor and must be handled as an explicit ratchet adjustment, not a silent drop. Re-measured 2026-10-23: **43,240,139 bytes (+96 B over the floor)** — owner override accepted after on-device verification (`EX-006`, §8.5); optimizing the oversized PNG assets below remains the natural path to bring the artifact back under the floor.
   - **Oversized image assets:** `assets/images/mosque_silhouette.png` (6.63 MB), `mktv_icon_large_transparent.png` (2.34 MB) and `mktv_icon_large.png` (1.47 MB) are uncompressed PNGs totalling 11.55 MB of the 41.24 MB APK — the largest addressable payload. Converting them to WebP/optimised PNG, or dropping the unused variants, would shrink the artifact substantially.
-  - **Manual DI in `main.dart`:** all wiring lives in one widget builder; fine at current scale, revisit when the provider count grows.
+  - **Manual DI in `main.dart`:** all wiring lives in `_MiqotulKhoirAppState`; fine at current scale, revisit when the provider count grows.
   - **No CI pipeline checked in:** neither `.github/` nor any CI runner exists — `dart analyze` and the full test suite currently run locally only.
-  - **Residual analyzer findings:** 1 warning (`tools/replace_opacity.dart` — unused local variable) and 4 infos (`lib/main.dart` — the deliberate `depend_on_referenced_packages`, §8.4 `EX-005`; `lib/presentation/pages/settings/sections/slideshow_section.dart` — missing type annotation; `test/preview_test.dart` — deprecated `onPopPage` and an `avoid_print`). All are at or below the §8.3 ratchet floors.
-  - **Historical artifacts:** `spec/`, `plan/`, and `Product_Requirement_Document.md` predate several features; treat the code as the source of truth.
+  - **Residual analyzer findings:** **0** (`dart analyze` reports `No issues found!` as of 2026-12-10 after resolving the remaining findings across `tools/replace_opacity.dart`, `slideshow_section.dart`, and `test/preview_test.dart`).
+  - **Historical artifacts:** `spec/`, `plan/`, and `Product_Requirement_Document.md` predate several features; treat the code and `docs/ARCHITECTURE.md` as the source of truth.
 - **Resolved Since the Previous Map (2026-10-15 → 2026-10-22):**
   - `docs/ARCHITECTURE_PATTERNS.md` no longer describes a 5-state machine — it was refreshed to v2.1.0 and now documents the verified 9-state model, schema v11, and the real priority chain.
   - `CONTEXT.md` glossary was bootstrapped — 19 domain terms across 3 groups with strict `_Avoid:_` synonym rules.
@@ -366,4 +369,4 @@ Measured reference: the full `flutter test` suite (59 files, 535 tests) complete
   - **[ADR-0006](adr/0006-firebase-client-api-key-restrictions.md)** — Committed Firebase client options (`lib/firebase_options.dart`) secured via Google Cloud HTTP-referrer / Android-app & API restrictions rather than client-side secret hiding.
   - Firebase Analytics `logAppOpen` deferred until after the first frame (including 5 s offline-safe timeout on Web) to avoid startup stalls.
   - Offline-first mandate: Google Fonts runtime fetching disabled; Poppins font bundled in both APK and Web PWA assets.
-- **Reference Documents:** `README.md` · `CONTEXT.md` · `docs/adr/` · `docs/ARCHITECTURE_PATTERNS.md` (illustrative samples; banner flags the divergence from real APIs) · `docs/SPECIFICATION_OVERVIEW.md` · `docs/DEVELOPMENT_WORKFLOW.md` (partially stale) · `docs/EXECUTION_WORKFLOW.md` · `docs/UI_UX_GUIDE.md` · `docs/TESTING_GUIDE.md` · `spec/` · `plan/` · `Product_Requirement_Document.md`.
+- **Reference Documents:** `README.md` · `CONTEXT.md` · `docs/adr/` (`0001–0006`) · `docs/how-to/flutter-web-pwa-guide.md` · `docs/reviews/` · `docs/ARCHITECTURE_PATTERNS.md` (illustrative samples; banner flags the divergence from real APIs) · `docs/SPECIFICATION_OVERVIEW.md` · `docs/DEVELOPMENT_WORKFLOW.md` · `docs/EXECUTION_WORKFLOW.md` · `docs/UI_UX_GUIDE.md` · `docs/TESTING_GUIDE.md` · `spec/` · `plan/` · `Product_Requirement_Document.md`.

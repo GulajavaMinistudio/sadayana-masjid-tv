@@ -1,17 +1,19 @@
 # 🕌 Miqotul Khoir TV
 
-![Platform: Android TV](https://img.shields.io/badge/platform-Android%20TV-green)
+![Platform: Android TV & Web PWA](https://img.shields.io/badge/platform-Android%20TV%20%7C%20Web%20PWA-green)
 ![Framework: Flutter](https://img.shields.io/badge/framework-Flutter-blue)
 ![Architecture: Clean Architecture](https://img.shields.io/badge/architecture-Clean%20Architecture-purple)
 ![Status: Production Ready](https://img.shields.io/badge/status-Production%20Ready-green)
 ![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-blue)
 [![Get it on Google Play](https://img.shields.io/badge/Google%20Play-Get%20it%20on-black?logo=google-play&logoColor=white)](https://play.google.com/store/apps/details?id=gulajava.mini.miqotul_khoir_tv&pli=1)
+[![Web PWA Live](https://img.shields.io/badge/Web%20PWA-Live%20Demo-teal?logo=google-chrome&logoColor=white)](https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/)
 
-Aplikasi **jam masjid digital** dan papan informasi jadwal sholat berbasis Android TV. Dirancang untuk menggantikan jam jadwal sholat konvensional di masjid atau musala dengan tampilan yang indah dan mudah dibaca dari jarak jauh.
+Aplikasi **jam masjid digital** dan papan informasi jadwal sholat berbasis **Android TV** dan **Web PWA**. Dirancang untuk menggantikan jam jadwal sholat konvensional di masjid atau musala dengan tampilan yang indah dan mudah dibaca dari jarak jauh.
 
-Dapatkan aplikasi resminya di [Google Play Store](https://play.google.com/store/apps/details?id=gulajava.mini.miqotul_khoir_tv&pli=1).
+- 📱 **Aplikasi Android TV:** Tersedia di [Google Play Store](https://play.google.com/store/apps/details?id=gulajava.mini.miqotul_khoir_tv&pli=1).
+- 🌐 **Versi Web PWA (Smart TV / Desktop / Kiosk Browser):** Aktif dan dapat langsung dijalankan di [https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/](https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/).
 
-Dirancang dengan prinsip **Offline-First** — cukup masukkan koordinat lokasi satu kali, dan aplikasi ini menghitung jadwal sholat secara **presisi abadi** tanpa perlu terhubung ke internet. Kompatibel dengan **TV Android**, **TV Pintar**, dan **Kotak Dekoder**.
+Dirancang dengan prinsip **Offline-First** — cukup pilih lokasi masjid satu kali (tersimpan lokal di SQLite Android maupun SQLite WASM / IndexedDB browser), dan aplikasi ini menghitung jadwal sholat secara **presisi abadi** tanpa perlu terus terhubung ke internet. Kompatibel dengan **TV Android**, **TV Pintar (Smart TV Browser)**, **Kotak Dekoder**, serta **Mini-PC / Browser Kiosk**.
 
 ---
 
@@ -41,18 +43,21 @@ Dirancang dengan prinsip **Offline-First** — cukup masukkan koordinat lokasi s
 | **Kata Mutiara**         | Periodik sesuai interval                                  | Full-screen ayat Al-Quran / Hadits terjemahan                          |
 | **Mode Hemat Daya**      | Jam malam yang dikonfigurasi (cross-midnight support)     | Layar hitam, jam digital redup, info Subuh, anti burn-in drift         |
 
-### 📺 Dioptimalkan untuk Android TV
+### 📺 Dioptimalkan untuk Android TV & Web Smart TV (PWA)
 
-- **D-Pad Navigation First** — semua elemen fokusable via remote control
+- **D-Pad Navigation First (Android TV)** — seluruh elemen interaktif dapat diakses dengan tombol arah remote TV & tombol OK/Select
+- **Smart TV Browser & Cursor Ergonomics (Web PWA)** — dukungan drag pointer (`AppScrollBehavior`), `Scrollbar` interaktif, tombol gulir klik `▲`/`▼` khusus Web (`TvScrollableArea`) tanpa mengganggu fokus D-Pad, tombol toggle **Fullscreen** di kanan atas, serta pembatasan tombol `Escape` agar keluar fullscreen tidak membuka menu pengaturan secara tidak sengaja
+- **Offline-First Web PWA** — penyimpanan lokal via SQLite WASM + IndexedDB (`sqflite_common_ffi_web`, termasuk gambar slideshow BLOB hingga 5 MB/slot) serta caching offline via custom Service Worker (`web/sw.js`) dengan silent background updates tanpa mengganggu layar saat countdown ibadah berjalan
+- **Autoplay & Kiosk Readiness (Web)** — indikator aktivasi audio interaktif (`WebAudioUnlockBanner`), Screen Wake Lock API + recovery visibilitas tab, serta letterbox proporsional 16:9 (`WebViewportFrame`) + panduan orientasi landscape
 - Resolusi 16:9 Landscape (1920×1080 FHD)
 - Anti screen burn-in mechanism (gradient shift periodik)
-- Minimum tap target 48×48 logical pixels (accessibility)
+- Minimum tap target 48×48 logical pixels (accessibility, termasuk pada layar 720p)
 
 ### 🎨 Islamic Glassmorphism Design
 
 - Tema **Deep Emerald Green** dengan aksen **Gold/Amber**
 - Efek glassmorphism (backdrop blur + semi-transparent)
-- Typography menggunakan font **Poppins** via Google Fonts
+- Typography menggunakan font **Poppins** (bundled offline di APK dan aset Web PWA, tanpa runtime fetch)
 - Responsive UI dengan `flutter_screenutil`
 
 ### ⚙️ Setup Wizard & Settings
@@ -77,53 +82,57 @@ Dirancang dengan prinsip **Offline-First** — cukup masukkan koordinat lokasi s
 
 Proyek ini menggunakan **Clean Architecture** dengan layer yang terpisah jelas:
 
-```
+```text
 lib/
-├── core/              # Utilities, constants, theme system
-│   └── theme/         # Islamic colors, typography, ThemeData
+├── bootstrap/         # Composition root bootstrap (IO/Desktop vs Web IndexedDB & telemetry)
+├── core/              # Utilities, constants, theme system, platform interfaces
+│   ├── platform/      # Platform-agnostic contracts & conditional IO/Web stubs
+│   └── theme/         # Islamic colors, typography, ThemeData, AppScrollBehavior, TVSafeArea
 ├── data/              # SQLite models, repositories, data sources
-│   ├── datasources/   # DatabaseHelper, local data sources
+│   ├── datasources/   # DatabaseHelper (v12), local data sources
 │   ├── models/        # Data models (fromMap/toMap)
 │   ├── repositories/  # Repository implementations
-│   └── services/      # AudioAlertServiceImpl dan service konkret lain
-├── domain/            # Business logic (pure Dart, zero infra imports)
-│   ├── entities/      # Immutable domain entities
+│   └── services/      # AudioAlertServiceImpl, file/BLOB storage & error reporter
+├── domain/            # Business logic (pure Dart, zero Flutter/SQLite/Firebase/io/web imports)
+│   ├── entities/      # Immutable domain entities (incl. 9-state DisplayState)
+│   ├── errors/        # Typed domain errors (WebStorageUnavailableException, SlideshowStorageError)
 │   ├── repositories/  # Abstract repository interfaces
-│   ├── services/      # Abstract service interfaces (AudioAlertService)
+│   ├── services/      # Abstract service interfaces
 │   └── usecases/      # Business use cases
-└── presentation/      # UI layer
+└── presentation/      # UI layer (zero dart:io & zero lib/data imports)
     ├── cubits/        # State management (Cubit)
-    ├── pages/         # Screen layouts dan halaman settings
-    └── widgets/       # Reusable UI components
+    ├── pages/         # Screen layouts, Setup Wizard, Splash, Preview & Settings
+    └── widgets/       # Reusable UI components (GlassmorphismCard, FocusableWidget, TvScrollableArea, Web banners)
 ```
 
 ### Prinsip Arsitektur
 
-- **Dependency Rule** — outer layer depends on inner, never reverse
+- **Dependency Rule** — outer layer depends on inner, never reverse (`lib/domain/` murni Dart, `lib/presentation/` 0 import `lib/data/` & `dart:io`, dijaga otomatis oleh `web_architecture_purity_test.dart`)
 - **State Management** — Cubit (dari `flutter_bloc`)
-- **Data Persistence** — SQLite offline-first, single source of truth
+- **Data Persistence** — SQLite offline-first (`sqflite` pada Android/Desktop, `sqflite_common_ffi_web` IndexedDB WASM pada Web), single source of truth
 - **Repository Pattern** — abstraksi akses data via interface
 
 ---
 
 ## 📦 Tech Stack
 
-| Kategori               | Package                                       | Kegunaan                                         |
-| ---------------------- | --------------------------------------------- | ------------------------------------------------ |
-| **Framework**          | Flutter (Dart SDK ^3.11.0)                    | UI framework                                     |
-| **Database**           | `sqflite`                                     | SQLite lokal                                     |
-| **State Management**   | `flutter_bloc` / Cubit                        | Reactive state                                   |
-| **Prayer Calculation** | `adhan`                                       | Kalkulasi astronomi                              |
-| **Calendar**           | `hijri`                                       | Konversi tanggal Hijriah                         |
-| **UI Scaling**         | `flutter_screenutil`                          | Responsive (1920×1080 baseline)                  |
-| **Typography**         | `google_fonts`                                | Poppins font (bundled offline, no runtime fetch) |
-| **Running Text**       | `marquee`                                     | Horizontal scrolling ticker                      |
-| **Formatting**         | `intl`                                        | Format tanggal & angka Rupiah (id_ID)            |
-| **Equality**           | `equatable`                                   | Value equality untuk entities                    |
-| **Security**           | `crypto`                                      | SHA-256 PIN hashing                              |
-| **Audio**              | `audioplayers`                                | Alarm audio pre-adzan & pre-iqomah               |
-| **Analytics**          | `firebase_analytics` + `firebase_crashlytics` | Usage analytics & crash reporting                |
-| **Error Handling**     | `error_stack`                                 | Formatted stack trace logging                    |
+| Kategori               | Package                                              | Kegunaan                                                |
+| ---------------------- | ---------------------------------------------------- | ------------------------------------------------------- |
+| **Framework**          | Flutter (Dart SDK ^3.11.0)                           | UI framework lintas platform (Android TV & Web PWA)     |
+| **Database**           | `sqflite` + `sqflite_common_ffi_web`                 | SQLite lokal (Android) & IndexedDB SQLite WASM (Web)    |
+| **Web Interop**        | `web`                                                | Fullscreen API, Screen Wake Lock & deteksi visibilitas  |
+| **State Management**   | `flutter_bloc` / Cubit                               | Reactive state management                               |
+| **Prayer Calculation** | `adhan`                                              | Kalkulasi astronomi waktu sholat                        |
+| **Calendar**           | `hijri`                                              | Konversi tanggal Hijriah                                |
+| **UI Scaling**         | `flutter_screenutil`                                 | Responsive UI (1920×1080 baseline)                      |
+| **Typography**         | `google_fonts`                                       | Font Poppins (bundled offline, zero runtime fetch)      |
+| **Running Text**       | `marquee`                                            | Horizontal scrolling marquee                            |
+| **Formatting**         | `intl`                                               | Format tanggal & angka Rupiah (`id_ID`)                 |
+| **Equality**           | `equatable`                                          | Value equality untuk domain entities                    |
+| **Security**           | `crypto`                                             | SHA-256 PIN hashing                                     |
+| **Audio & Media**      | `audioplayers`, `image_picker`, `path_provider`      | Alarm audio pre-adzan/pre-iqomah & manajemen slideshow  |
+| **UI Components**      | `material_ui`                                        | Material UI widget wrapper konsisten                    |
+| **Monitoring**         | `firebase_core`, `firebase_analytics`, `firebase_crashlytics` | Analytics `app_open` & crash reporting (non-critical path) |
 
 ---
 
@@ -154,18 +163,15 @@ lib/
 |   —   | Alarm Tanda Waktu            | Audio alert pre-adzan & pre-iqomah, AudioAlertService (DIP), konfigurasi 5–15 detik                    |   ✅    |
 |   —   | Slideshow Pengumuman         | SlideshowAnnouncementState, 3 slot gambar, manajemen file lokal, Settings UI, migrasi v10              |   ✅    |
 |   —   | Jadwal Imam Sholat           | ImamScheduleState (state ke-9), tabel imams+imam_schedules, FK enforcement, Settings CRUD, migrasi v11 |   ✅    |
+|   —   | **Flutter Web Offline-First PWA** | `lib/bootstrap/`, `sqflite_common_ffi_web`, migrasi v12 (`slideshow_image_blobs`), custom `web/sw.js` silent updates, Fullscreen/Audio/Viewport ergonomics, deploy GitHub Pages |   ✅    |
+|   —   | **Smart TV Cursor & Scroll Ergonomics** | `AppScrollBehavior` mouse-drag, `TvScrollableArea` (`▲`/`▼` Web-only + `Scrollbar`), picker auto-jump (`640.w` / `76.h`), sidebar & 15 Settings sections |   ✅    |
 
 > **Legend**: ✅ Completed
 
-### Test Coverage
+### Test Coverage & Quality Gates
 
-| Layer                                                                                 |  Tests   |
-| ------------------------------------------------------------------------------------- | :------: |
-| Data (models, repositories, database)                                                 |   80+    |
-| Theme (colors, typography, theme)                                                     |    42    |
-| Domain & Business Logic (Prayer, State, Setup, Settings, Jum'at, Wisdom, Alarm, Imam) |   125+   |
-| Widgets & Presentation (Cubit, UI components, widgets)                                |   175+   |
-| **Total**                                                                             | **400+** |
+- **Total Tests:** **666 / 666** passing di **80** file test (`flutter test --reporter=expanded`, nol skip) — mencakup Data/SQLite, Domain Use Cases, Prayer & State Machine Cubits, Widgets, Setup Wizard, Settings (15 kategori), serta `web_architecture_purity_test.dart` dan `app_version_consistency_test.dart`.
+- **Static Analysis:** `dart analyze` = **0 errors, 0 warnings, 0 infos (`No issues found!`)**.
 
 ---
 
@@ -173,40 +179,65 @@ lib/
 
 ### Prerequisites
 
-- Flutter SDK ^3.11.0
+- Flutter SDK (Dart SDK `^3.11.0`)
 - Android Studio / VS Code
-- Android TV emulator atau perangkat fisik
+- Android TV emulator / perangkat fisik, **atau** browser Chromium/Chrome/Edge untuk menjalankan & men-debug versi Web PWA
 
-### Instalasi
+### Instalasi & Menjalankan Lokal
 
 ```bash
 # Clone repository
-git clone https://github.com/GulajavaMinistudio/miqotul-khoir-tv.git
-cd miqotul-khoir-tv
+git clone https://github.com/GulajavaMinistudio/sadayana-masjid-tv.git
+cd sadayana-masjid-tv
 
 # Install dependencies
 flutter pub get
 
-# Run tests
+# Run analyzer & full test suite
+dart analyze
 flutter test --reporter=expanded
 
-# Run di Android TV emulator
+# Run di Android TV emulator / perangkat
 flutter run
+
+# Run versi Web di browser lokal (debug hot-reload)
+flutter run -d chrome
 ```
+
+### Build & Preview Versi Web PWA (GitHub Pages Subpath)
+
+Versi Web di-deploy secara aktif di **`https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/`** menggunakan **CanvasKit JS** dan custom Service Worker (`web/sw.js`):
+
+```bash
+# 1. Build production Web PWA untuk subpath GitHub Pages
+flutter build web --release --pwa-strategy=none --base-href "/miqotul-khoir-tv-masjid-web/"
+
+# 2. Preview hasil build production secara lokal (port 8080, subpath /miqotul-khoir-tv-masjid-web/)
+dart run tools/serve_web_subpath.dart
+
+# 3. Mode Kiosk 24/7 (opsional untuk Mini-PC / Raspberry Pi agar autoplay alarm aktif tanpa klik awal)
+chromium --kiosk --autoplay-policy=no-user-gesture-required https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/
+```
+
+Untuk panduan lengkap sinkronisasi SQLite WASM, bump `CACHE_VERSION` Service Worker, pembatasan API Key Firebase di Google Cloud Console (`ADR-0006`), dan penyalinan `build/web/` ke repositori deployment, lihat [`docs/how-to/flutter-web-pwa-guide.md`](docs/how-to/flutter-web-pwa-guide.md).
 
 ---
 
 ## 📁 Dokumentasi
 
-| Dokumen                                                              | Deskripsi                                                   |
-| -------------------------------------------------------------------- | ----------------------------------------------------------- |
-| [`Product_Requirement_Document.md`](Product_Requirement_Document.md) | PRD lengkap dengan functional & non-functional requirements |
-| [`docs/SPECIFICATION_OVERVIEW.md`](docs/SPECIFICATION_OVERVIEW.md)   | Overview 6 technical specifications                         |
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)                       | Peta arsitektur kanonik: topologi, seams, invariant         |
-| [`docs/ARCHITECTURE_PATTERNS.md`](docs/ARCHITECTURE_PATTERNS.md)     | State machine, offline-first, timer patterns                |
-| [`docs/UI_UX_GUIDE.md`](docs/UI_UX_GUIDE.md)                         | Android TV design, ScreenUtil, glassmorphism                |
-| [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md)                     | Testing strategies (SQLite, Cubit, widget)                  |
-| [`plan/README.md`](plan/README.md)                                   | Index 12 implementation plans                               |
+| Dokumen                                                                    | Deskripsi                                                                      |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| [`Product_Requirement_Document.md`](Product_Requirement_Document.md)       | PRD lengkap dengan functional & non-functional requirements                    |
+| [`CONTEXT.md`](CONTEXT.md)                                                 | Glosarium istilah domain kanonik (`20` istilah resmi & larangan sinonim)       |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)                             | Peta arsitektur kanonik: topologi, seams, invariant & baseline quality ratchet |
+| [`docs/how-to/flutter-web-pwa-guide.md`](docs/how-to/flutter-web-pwa-guide.md) | Panduan langkah demi langkah build, preview & deploy Web PWA ke GitHub Pages |
+| [`docs/DEVELOPMENT_WORKFLOW.md`](docs/DEVELOPMENT_WORKFLOW.md)             | Panduan Git workflow, testing, build APK/Web, dan release runbook (§4.5)       |
+| [`docs/SPECIFICATION_OVERVIEW.md`](docs/SPECIFICATION_OVERVIEW.md)         | Overview technical specifications                                              |
+| [`docs/ARCHITECTURE_PATTERNS.md`](docs/ARCHITECTURE_PATTERNS.md)           | State machine, offline-first, timer patterns                                   |
+| [`docs/UI_UX_GUIDE.md`](docs/UI_UX_GUIDE.md)                               | Android TV design, ScreenUtil, glassmorphism                                   |
+| [`docs/TESTING_GUIDE.md`](docs/TESTING_GUIDE.md)                           | Testing strategies (SQLite, Cubit, widget)                                     |
+| [`docs/adr/`](docs/adr/)                                                   | Architecture Decision Records (`ADR-0001` s.d. `ADR-0006`)                     |
+| [`plan/README.md`](plan/README.md)                                         | Index implementation plans                                                     |
 
 ---
 

@@ -56,3 +56,68 @@
 - **Toolchains:** Flutter 3.47.6 stable, Dart 3.13.5, SDK constraint `^3.11.0`; Android AGP `9.3.1` / Gradle `9.5.0` / Kotlin `2.4.20`. [Verified 2026-12-10]
 
 ---
+
+
+## 📝 Session Checkpoint: 2026-12-10
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Phase 2: Plan (Finalized & Clarified at 100/100 — Ready for Phase 3: Implement `/to-code`)
+- **Active Artifacts:**
+  - `docs/spec/landingpage-web-pwa-update-spec.md` — Status: ✅ Finalized (v1.3.0, `D-001`–`D-004` closed)
+  - `docs/plan/landingpage-web-pwa-update-plan.md` — Status: ✅ Finalized (v1.1.1, Readiness Score: 100/100)
+  - `docs/audit/landingpage-web-pwa-update-plan-clarification.md` — Status: ✅ Finalized (Iterations 1–2, `REMEDIATION STATUS: RESOLVED`, Projected Score: 100/100)
+  - `docs/reviews/landingpage-web-pwa-update-review.md` — Status: ⏳ Pending
+- **Achieved Milestones:**
+  - Authored canonical implementation plan `docs/plan/landingpage-web-pwa-update-plan.md` decomposed into 3 phases and 9 granular Size S (1-file) vertical slices across `landingpage/index.html` (`TASK-001`–`TASK-002`) and `landingpage/panduan.html` (`TASK-005`–`TASK-008`, `TASK-011`–`TASK-013`), with explicit `VERIFY` (`check:task` / `check:full`) and `APPROVAL` pause gates (`TASK-003`–`004`, `TASK-009`–`010`, `TASK-014`–`015`).
+  - Strengthened plan consistency (`v1.1.0`) with canonical constants/verbatim copy block, verified live line anchors, strict `APPROVAL` DAG dependencies, accessibility/CLS/terminology mechanical checks, and explicit `CON-001` waiver for `flutter build apk --debug`.
+  - Executed `/to-clarify` audit + live HTML reality check against `landingpage/index.html` and `landingpage/panduan.html` (initial score `98/100`), conducted 2-question Grill Me refinement, and remediated plan to `v1.1.1` (**100/100**).
+- **Dead-Ends (Do NOT Repeat):**
+  - **Attempted:** Naive literal raw-HTML grep for `"1.2.2 (build 5)"` in `landingpage/panduan.html:3254`.
+  - **Reason:** Live markup splits the text with `</strong>` (`<strong class="mkt-text-primary">1.2.2</strong> (build 5)`), making a literal substring check tautological (returns 0 even before editing).
+  - **Note:** Use split-regex (`1\.2\.2` and `\(build 5\)` = 0 matches) plus positive assertion of the replacement copy in `#menu-tentang-aplikasi`.
+- **Updated Files:**
+  - `docs/plan/landingpage-web-pwa-update-plan.md` — Created and refined through v1.1.1 (9 Size S vertical slices, 100% Spec v1.3.0 traceability).
+  - `docs/audit/landingpage-web-pwa-update-plan-clarification.md` — Created Iteration 1 (`98/100`) & Iteration 2 (`100/100`, `REMEDIATION STATUS: RESOLVED`).
+- **Decisions Made:**
+  - **Plan Verification Q1 (Option A):** `TASK-014` asserts zero raw-HTML matches for `1\.2\.2` and `\(build 5\)` plus positive presence of `contoh: 1.4.4 · Build 15` & `Lisensi GPL v3` in `#menu-tentang-aplikasi`.
+  - **Plan Verification Q2 (Option A):** `TASK-003`, `TASK-009`, and `TASK-014` enforce non-`docs/` `git diff --name-only` scope isolation strictly to `landingpage/index.html` and `landingpage/panduan.html` (permitting SDLC updates under `docs/` per `CON-001`).
+- **Next Action / Pending:**
+  - Begin Phase 3 Implementation via `/to-code @docs/plan/landingpage-web-pwa-update-plan.md` (interactive) or `/to-code auto @docs/plan/landingpage-web-pwa-update-plan.md` (autonomous), starting at `TASK-001`.
+  - Zero blockers or open questions remaining.
+
+<!-- checkpoint-tail: Plan v1.1.1 for landingpage Web PWA update passed /to-clarify at 100/100 (9 Size S slices across index.html & panduan.html); ready to start /to-code at TASK-001. -->
+
+---
+
+
+## 📝 Session Checkpoint: 2026-12-10 (Landing Page Web PWA Complete)
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Phase 4: Review Complete & Owner-Verified (Ready for selective git commit / deployment)
+- **Active Artifacts:**
+  - `docs/spec/landingpage-web-pwa-update-spec.md` — Status: ✅ Implemented (`v1.3.0`, `AC-001`–`AC-009` `MET ✅`)
+  - `docs/plan/landingpage-web-pwa-update-plan.md` — Status: ✅ Completed (`v1.1.1`, `TASK-001`–`TASK-015` `[x]`)
+  - `docs/audit/landingpage-web-pwa-update-plan-clarification.md` — Status: ✅ Finalized (`100/100`)
+  - `docs/reviews/landingpage-web-pwa-update-review.md` — Status: ✅ Reviewed (Iteration 2 — **GO**, owner browser-verified)
+- **Achieved Milestones:**
+  - Executed Phases 1–3 (`TASK-001`–`TASK-014`) across `landingpage/index.html` and `landingpage/panduan.html` with zero changes to `styles.css`, `main.js`, `lib/`, `test/`, `web/`, `android/`, or `pubspec.yaml`.
+  - Conducted Iteration 1 & Iteration 2 `/to-review` adversarial subagent audits (`docs/reviews/landingpage-web-pwa-update-review.md`), resolved all 3 actionable HTML findings (`F-002`: `width="2560" height="1600"` on 6 guide `<img>`s; `F-003`: Plan B `px-lg-2 px-xl-3 text-nowrap` + `flex-shrink-0` on navbars; `F-004`: TOC Card 1 subtitle updated for 3 modes), and obtained owner live-browser verification (`F-005`).
+  - Verified full baseline health: static HTML integrity audit (`0` errors, `0` missing `<img>` dimensions, `0` broken `#anchor`s, `0` missing `rel="noopener noreferrer"`), `dart analyze` (`No issues found!`), and `flutter test --reporter=expanded` (`666 / 666` passing).
+- **Dead-Ends (Do NOT Repeat):**
+  - **Attempted:** Matching `edit_file` targets with LF (`\n`) against CRLF (`\r\n`) HTML files (`landingpage/index.html`, `landingpage/panduan.html`), and running `rg` / `python -m http.server` inside Windows sandbox.
+  - **Reason:** `landingpage/*.html` files use CRLF (`\r\n`) causing exact-target failures; `rg` is unavailable in PowerShell (use `Select-String`, see KB Dead-End #2); sandbox blocks socket binding (`WinError 10013`) and `dart analyze` pub cache access (run local HTTP probes and `dart`/`flutter` checks with `BypassSandbox: true`).
+  - **Note:** When scripting HTML audits on `panduan.html`, remember `#faq6` also links to `WEB_PWA_URL`, making **6** total Web PWA links in `panduan.html` (and **5** in `index.html`).
+- **Updated Files:**
+  - `landingpage/index.html` — Option A dual-platform SEO, Navbar `Versi Web`, Hero `Versi Web (PWA)` badge + `Buka Versi Web` CTA, `#kenapa`/`#fitur`/`#cara-kerja` multi-device onboarding, Bottom CTA, Footer, and Plan B navbar spacing (`F-003`).
+  - `landingpage/panduan.html` — 3-mode chrome/intro, 7-card TOC (`#versi-web` slot 6 → `#faq` slot 7), dedicated `#versi-web` section, `#akses-settings` Web `Escape` warning, `#navigasi-menu` cursor/keyboard card, `#setup-awal` & `#keamanan-pin` Web notes, menu reference callouts (5 MB / 3-slot Slideshow, Reset vs Site Data), version drift fix (`contoh: 1.4.4 · Build 15 · Lisensi GPL v3`), FAQ 1/3/6/7 updates, and `F-002`–`F-004` fixes.
+  - `docs/plan/landingpage-web-pwa-update-plan.md` — Marked `TASK-001`–`TASK-015` `[x]` and status `Completed`.
+  - `docs/spec/landingpage-web-pwa-update-spec.md` — Updated status to `Implemented`.
+  - `docs/reviews/landingpage-web-pwa-update-review.md` — Finalized Iteration 2 **GO** review report with owner browser verification.
+- **Decisions Made:**
+  - Confirmed `GO` verdict after owner live-browser verification (`F-005`); deferred 3 pre-existing bare `1920x1080` screenshot dimension attrs (`OBS-001` in `panduan.html:3037,3170,3187`) as low-priority non-blocking cleanup.
+- **Next Action / Pending:**
+  - Stage selectively (`git add landingpage/index.html landingpage/panduan.html docs/... .agents/instructions/memory.instructions.md`, keeping pre-existing `README.md` separate per `F-001`) and commit/push upon explicit user approval, then publish `landingpage/` updates to GitHub Pages.
+
+<!-- checkpoint-tail: Landing page Web PWA update (index.html & panduan.html) is implemented, Iteration 2 /to-review GO, owner browser-verified, and ready for selective git commit & publish. -->
+
+---
