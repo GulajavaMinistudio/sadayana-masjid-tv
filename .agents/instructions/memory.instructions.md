@@ -121,3 +121,29 @@
 <!-- checkpoint-tail: Landing page Web PWA update (index.html & panduan.html) is implemented, Iteration 2 /to-review GO, owner browser-verified, and ready for selective git commit & publish. -->
 
 ---
+
+
+## 📝 Session Checkpoint: 2026-12-11
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Post-Release / Idle (Landing Page Web PWA Update Committed, Pushed & Published)
+- **Active Artifacts:**
+  - `docs/spec/landingpage-web-pwa-update-spec.md` — Status: ✅ Implemented (`v1.3.0`)
+  - `docs/plan/landingpage-web-pwa-update-plan.md` — Status: ✅ Completed (`v1.1.1`)
+  - `docs/reviews/landingpage-web-pwa-update-review.md` — Status: ✅ Reviewed (Iteration 2 — **GO**, owner browser-verified)
+- **Achieved Milestones:**
+  - Verified selective commit (`a8f574d`) and clean git working tree.
+  - Owner confirmed push and GitHub Pages publication of `landingpage/` updates are complete.
+- **Dead-Ends (Do NOT Repeat):**
+  - None new in this session (see KB Dead-Ends #1–#10).
+- **Updated Files:**
+  - `.agents/instructions/memory.instructions.md` — Recorded post-publish checkpoint (`2026-12-11`).
+- **Decisions Made:**
+  - Closed out the `landingpage-web-pwa-update` release cycle; `OBS-001` (`landingpage/panduan.html:3037,3170,3187` pre-existing `1920x1080` attrs) remains optional low-priority cleanup.
+- **Next Action / Pending:**
+  - Ready for the next feature/task (or optional cleanup of `OBS-001` and `build/web/` rebuild on next Web PWA release).
+  - Zero blockers or pending release actions.
+
+<!-- checkpoint-tail: Landing page Web PWA update (commit a8f574d) is pushed and published to GitHub Pages; working tree is clean and ready for the next task. -->
+
+---
