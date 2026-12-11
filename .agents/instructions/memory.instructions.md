@@ -109,3 +109,27 @@
 <!-- checkpoint-tail: OBS-001 fixed in landingpage/panduan.html (2560x1600 on 3 bare screenshots, 37/37 img audit green) and 2026-12-10 checkpoints compacted into Knowledge Base. -->
 
 ---
+
+
+## 📝 Session Checkpoint: 2026-12-11 (Post-Publish Clean)
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Post-Release / Idle (All Landing Page & `OBS-001` Updates Committed, Pushed & Published)
+- **Active Artifacts:**
+  - `docs/reviews/landingpage-web-pwa-update-review.md` — Status: ✅ Finalized & `OBS-001` Remediated (`4f2e336`)
+- **Achieved Milestones:**
+  - Verified commit `4f2e336` (`fix: update image dimensions for slideshow and imam schedule screenshots in panduan.html`) and clean git working tree.
+  - Owner confirmed push and GitHub Pages re-publication of the updated `landingpage/` are complete.
+- **Dead-Ends (Do NOT Repeat):**
+  - None new in this session (see KB Dead-Ends #1–#11).
+- **Updated Files:**
+  - `.agents/instructions/memory.instructions.md` — Recorded post-publish clean checkpoint (`2026-12-11`).
+- **Decisions Made:**
+  - All `landingpage-web-pwa-update` release tasks and `OBS-001` cleanup are fully closed out.
+- **Next Action / Pending:**
+  - Ready for the next feature/task (`0` blockers, `0` pending fixes, `0` pending deployments).
+  - Note: For any future Web PWA code release, rebuild `build/web/` and bump `CACHE_VERSION` in `web/sw.js`.
+
+<!-- checkpoint-tail: Commit 4f2e336 (OBS-001 fix) and updated memory are committed, pushed, and landingpage re-published to GitHub Pages; zero pending fixes or blockers remain. -->
+
+---
