@@ -11,7 +11,7 @@
 
 > This section accumulates cross-session knowledge that must survive compaction.
 > Do NOT delete entries here.
-> **Compacted & Pruned 2026-12-10:** Reset session checkpoints (removed `2026-12-10` checkpoint), pruned obsolete `2026-06-03` & `2026-10-22/23` historical/superseded entries (`about-page-version-drift` details, `.opencode/` reference, old analyzer/format floors), and removed duplicate `.github/instructions/memory.instructions.md` per user request.
+> **Compacted & Pruned 2026-12-10; Compacted 2026-12-11:** Compacted `2026-12-10` checkpoints (Plan v1.1.1 & Landing Page Web PWA Complete) after promoting landingpage HTML/CSS conventions and Windows sandbox handling to Knowledge Base; retained `2026-12-11` checkpoints.
 
 ### Architecture & Patterns
 
@@ -26,6 +26,7 @@
 - **Smart TV Cursor-Mode & Web Scroll Ergonomics (`TvScrollableArea` + `AppScrollBehavior`, Option B):** Register `AppScrollBehavior` (`PointerDeviceKind.mouse`, `touch`, `stylus`, `invertedStylus`, `trackpad`) on `MaterialApp` and interactive glassmorphism `ScrollbarThemeData` in `IslamicTheme.darkTheme()`. Wrap vertical scrollables with `TvScrollableArea` (`lib/presentation/widgets/tv_scrollable_area.dart`) binding explicit `controller: controller` (preventing `PrimaryScrollController` collisions across `SettingsMenuPage`'s `IndexedStack`), showing Web-only `▲`/`▼` controls (`isWebOverride ?? kIsWeb`) wrapped in `ExcludeFocus(excluding: true)` (zero Android TV D-Pad hijacking), supporting `shrinkWrap: true` (`Flexible(fit: FlexFit.loose)`) for dialogs, and clamping `720p` hit targets with `math.max(48.0, ...)`. Guard rapid consecutive scroll taps with a monotonic `_scrollAnimationToken` + `_pendingScrollTarget` and reset both in `didUpdateWidget` on controller swaps. [Source: Session 2026-12-09]
 - **Picker Dialog Determinism (`_DropdownPickerDialog` & `_ImamPickerDialog`):** Use fixed `itemExtent` (`math.max(48.0, 64.h)` with `maxWidth: 640.w` for 36-char city names; `76.h` for `_ImamPickerItem`) paired with post-frame `jumpTo((selectedIndex - 2) * rowHeight)` clamped to `maxScrollExtent`, distinct selected borders visible in pointer mode, and an explicit focusable dismiss button (`Tutup` / `Batal`). Also reserve `188.w` right `AnimatedPadding` on `HeaderWidget` when `FullscreenService.isSupported` is true (`100.w` otherwise). [Source: Session 2026-12-09]
 - **Committed Firebase Client Config & Cloud Console Restrictions (`ADR-0006`):** Keep `lib/firebase_options.dart` and `android/app/google-services.json` committed for zero-flag local/release builds (client `apiKey`s always compile into public `main.dart.js` & APKs), enforce Google Cloud Console **HTTP referrer** (`https://gulajavaministudio.github.io/miqotul-khoir-tv-masjid-web/*`), **Android package (`gulajava.mini.miqotul_khoir_tv`) + SHA-1**, and **API restrictions** on project `mqotulkhoir7`, and only dismiss GitHub Secret Scanning alerts after verifying restrictions are active (never commit real secrets like `android/signing.properties`). [Source: Session 2026-12-10]
+- **Landing Page & User Guide HTML/CSS Conventions (`landingpage/`):** `landingpage/index.html` and `landingpage/panduan.html` use CRLF (`\r\n`) and Bootstrap 5 + `styles.css` (`px-lg-2 px-xl-3 text-nowrap` navbar spacing; `aspect-ratio: 16 / 9` + `object-fit: contain` on `.screenshot-container`). Bare `.guide-figure img` elements outside `.screenshot-container` must declare `width`/`height` matching actual PNG aspect ratios (`2560×1600` for `16:10` screenshots, `1280×720` or `16:9` for `wisdom.png`). Web PWA links total `5` in `index.html` and `6` in `panduan.html` (including `#faq6`). [Source: Sessions 2026-12-10/11]
 
 ### Dead-Ends (Do NOT Repeat)
 
@@ -41,6 +42,7 @@
 | 8 | Unclamped `.w`/`.h` dimensions (`60.w`, `64.h`) for scroll buttons and picker rows | At 720p (`1280×720` / letterboxed `1600×720`, `scale = 0.6667`), hit targets shrink to `40px`/`42.67px < 48px` (`CON-002`). | Clamp minimum interactive scroll targets and picker `itemExtent` with `math.max(48.0, ...)`. |
 | 9 | Using `tester.ensureVisible()` or `find.text()` alone in scroll tests, or omitting `SettingsMenuPage.isWebOverride` forwarding | Masks broken scroll buttons (`cacheExtent` builds off-screen widgets) and leaves `IndexedStack` child rails untested (`MUT-04`/`MUT-05`). | Assert `ScrollController.offset` deltas, `InkWell.onTap == null` bounds, actual target taps, and forward `isWebOverride` to child sections. |
 | 10 | Moving Firebase client `apiKey`s (`AIza...`) into `--dart-define` / `.gitignore` expecting runtime secrecy | Compiled values still ship publicly in `build/web/main.dart.js` & APKs while breaking zero-flag `flutter run`/build flows and leaving prior git commits intact. | Keep client options committed (`ADR-0006`) and enforce Google Cloud Console HTTP-referrer / Android package+SHA-1 / API restrictions before closing GitHub Secret Scanning alerts. |
+| 11 | Running `dart analyze` or `python -m http.server` inside the Windows sandbox | Sandbox blocks pub cache access for `dart analyze` and local socket binding (`WinError 10013`). | Run `dart`/`flutter` checks and local HTTP probes with `BypassSandbox: true`. |
 
 ### Key Metrics & Baselines
 
@@ -54,71 +56,6 @@
 - **Display State model:** 9 sealed states with deterministic priority — prayer cycle (Pre-Adzan → Adzan → Iqomah → Sholat) → Midnight Standby → Slideshow Announcement → Imam Schedule → Wisdom Quote → Standby (fallback), on a 1 s tick. [Verified 2026-10-22]
 - **Domain glossary:** `CONTEXT.md` holds **20 terms** across 3 groups. [Verified 2026-10-23]
 - **Toolchains:** Flutter 3.47.6 stable, Dart 3.13.5, SDK constraint `^3.11.0`; Android AGP `9.3.1` / Gradle `9.5.0` / Kotlin `2.4.20`. [Verified 2026-12-10]
-
----
-
-
-## 📝 Session Checkpoint: 2026-12-10
-
-- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Phase 2: Plan (Finalized & Clarified at 100/100 — Ready for Phase 3: Implement `/to-code`)
-- **Active Artifacts:**
-  - `docs/spec/landingpage-web-pwa-update-spec.md` — Status: ✅ Finalized (v1.3.0, `D-001`–`D-004` closed)
-  - `docs/plan/landingpage-web-pwa-update-plan.md` — Status: ✅ Finalized (v1.1.1, Readiness Score: 100/100)
-  - `docs/audit/landingpage-web-pwa-update-plan-clarification.md` — Status: ✅ Finalized (Iterations 1–2, `REMEDIATION STATUS: RESOLVED`, Projected Score: 100/100)
-  - `docs/reviews/landingpage-web-pwa-update-review.md` — Status: ⏳ Pending
-- **Achieved Milestones:**
-  - Authored canonical implementation plan `docs/plan/landingpage-web-pwa-update-plan.md` decomposed into 3 phases and 9 granular Size S (1-file) vertical slices across `landingpage/index.html` (`TASK-001`–`TASK-002`) and `landingpage/panduan.html` (`TASK-005`–`TASK-008`, `TASK-011`–`TASK-013`), with explicit `VERIFY` (`check:task` / `check:full`) and `APPROVAL` pause gates (`TASK-003`–`004`, `TASK-009`–`010`, `TASK-014`–`015`).
-  - Strengthened plan consistency (`v1.1.0`) with canonical constants/verbatim copy block, verified live line anchors, strict `APPROVAL` DAG dependencies, accessibility/CLS/terminology mechanical checks, and explicit `CON-001` waiver for `flutter build apk --debug`.
-  - Executed `/to-clarify` audit + live HTML reality check against `landingpage/index.html` and `landingpage/panduan.html` (initial score `98/100`), conducted 2-question Grill Me refinement, and remediated plan to `v1.1.1` (**100/100**).
-- **Dead-Ends (Do NOT Repeat):**
-  - **Attempted:** Naive literal raw-HTML grep for `"1.2.2 (build 5)"` in `landingpage/panduan.html:3254`.
-  - **Reason:** Live markup splits the text with `</strong>` (`<strong class="mkt-text-primary">1.2.2</strong> (build 5)`), making a literal substring check tautological (returns 0 even before editing).
-  - **Note:** Use split-regex (`1\.2\.2` and `\(build 5\)` = 0 matches) plus positive assertion of the replacement copy in `#menu-tentang-aplikasi`.
-- **Updated Files:**
-  - `docs/plan/landingpage-web-pwa-update-plan.md` — Created and refined through v1.1.1 (9 Size S vertical slices, 100% Spec v1.3.0 traceability).
-  - `docs/audit/landingpage-web-pwa-update-plan-clarification.md` — Created Iteration 1 (`98/100`) & Iteration 2 (`100/100`, `REMEDIATION STATUS: RESOLVED`).
-- **Decisions Made:**
-  - **Plan Verification Q1 (Option A):** `TASK-014` asserts zero raw-HTML matches for `1\.2\.2` and `\(build 5\)` plus positive presence of `contoh: 1.4.4 · Build 15` & `Lisensi GPL v3` in `#menu-tentang-aplikasi`.
-  - **Plan Verification Q2 (Option A):** `TASK-003`, `TASK-009`, and `TASK-014` enforce non-`docs/` `git diff --name-only` scope isolation strictly to `landingpage/index.html` and `landingpage/panduan.html` (permitting SDLC updates under `docs/` per `CON-001`).
-- **Next Action / Pending:**
-  - Begin Phase 3 Implementation via `/to-code @docs/plan/landingpage-web-pwa-update-plan.md` (interactive) or `/to-code auto @docs/plan/landingpage-web-pwa-update-plan.md` (autonomous), starting at `TASK-001`.
-  - Zero blockers or open questions remaining.
-
-<!-- checkpoint-tail: Plan v1.1.1 for landingpage Web PWA update passed /to-clarify at 100/100 (9 Size S slices across index.html & panduan.html); ready to start /to-code at TASK-001. -->
-
----
-
-
-## 📝 Session Checkpoint: 2026-12-10 (Landing Page Web PWA Complete)
-
-- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
-- **Current SDLC Phase:** Phase 4: Review Complete & Owner-Verified (Ready for selective git commit / deployment)
-- **Active Artifacts:**
-  - `docs/spec/landingpage-web-pwa-update-spec.md` — Status: ✅ Implemented (`v1.3.0`, `AC-001`–`AC-009` `MET ✅`)
-  - `docs/plan/landingpage-web-pwa-update-plan.md` — Status: ✅ Completed (`v1.1.1`, `TASK-001`–`TASK-015` `[x]`)
-  - `docs/audit/landingpage-web-pwa-update-plan-clarification.md` — Status: ✅ Finalized (`100/100`)
-  - `docs/reviews/landingpage-web-pwa-update-review.md` — Status: ✅ Reviewed (Iteration 2 — **GO**, owner browser-verified)
-- **Achieved Milestones:**
-  - Executed Phases 1–3 (`TASK-001`–`TASK-014`) across `landingpage/index.html` and `landingpage/panduan.html` with zero changes to `styles.css`, `main.js`, `lib/`, `test/`, `web/`, `android/`, or `pubspec.yaml`.
-  - Conducted Iteration 1 & Iteration 2 `/to-review` adversarial subagent audits (`docs/reviews/landingpage-web-pwa-update-review.md`), resolved all 3 actionable HTML findings (`F-002`: `width="2560" height="1600"` on 6 guide `<img>`s; `F-003`: Plan B `px-lg-2 px-xl-3 text-nowrap` + `flex-shrink-0` on navbars; `F-004`: TOC Card 1 subtitle updated for 3 modes), and obtained owner live-browser verification (`F-005`).
-  - Verified full baseline health: static HTML integrity audit (`0` errors, `0` missing `<img>` dimensions, `0` broken `#anchor`s, `0` missing `rel="noopener noreferrer"`), `dart analyze` (`No issues found!`), and `flutter test --reporter=expanded` (`666 / 666` passing).
-- **Dead-Ends (Do NOT Repeat):**
-  - **Attempted:** Matching `edit_file` targets with LF (`\n`) against CRLF (`\r\n`) HTML files (`landingpage/index.html`, `landingpage/panduan.html`), and running `rg` / `python -m http.server` inside Windows sandbox.
-  - **Reason:** `landingpage/*.html` files use CRLF (`\r\n`) causing exact-target failures; `rg` is unavailable in PowerShell (use `Select-String`, see KB Dead-End #2); sandbox blocks socket binding (`WinError 10013`) and `dart analyze` pub cache access (run local HTTP probes and `dart`/`flutter` checks with `BypassSandbox: true`).
-  - **Note:** When scripting HTML audits on `panduan.html`, remember `#faq6` also links to `WEB_PWA_URL`, making **6** total Web PWA links in `panduan.html` (and **5** in `index.html`).
-- **Updated Files:**
-  - `landingpage/index.html` — Option A dual-platform SEO, Navbar `Versi Web`, Hero `Versi Web (PWA)` badge + `Buka Versi Web` CTA, `#kenapa`/`#fitur`/`#cara-kerja` multi-device onboarding, Bottom CTA, Footer, and Plan B navbar spacing (`F-003`).
-  - `landingpage/panduan.html` — 3-mode chrome/intro, 7-card TOC (`#versi-web` slot 6 → `#faq` slot 7), dedicated `#versi-web` section, `#akses-settings` Web `Escape` warning, `#navigasi-menu` cursor/keyboard card, `#setup-awal` & `#keamanan-pin` Web notes, menu reference callouts (5 MB / 3-slot Slideshow, Reset vs Site Data), version drift fix (`contoh: 1.4.4 · Build 15 · Lisensi GPL v3`), FAQ 1/3/6/7 updates, and `F-002`–`F-004` fixes.
-  - `docs/plan/landingpage-web-pwa-update-plan.md` — Marked `TASK-001`–`TASK-015` `[x]` and status `Completed`.
-  - `docs/spec/landingpage-web-pwa-update-spec.md` — Updated status to `Implemented`.
-  - `docs/reviews/landingpage-web-pwa-update-review.md` — Finalized Iteration 2 **GO** review report with owner browser verification.
-- **Decisions Made:**
-  - Confirmed `GO` verdict after owner live-browser verification (`F-005`); deferred 3 pre-existing bare `1920x1080` screenshot dimension attrs (`OBS-001` in `panduan.html:3037,3170,3187`) as low-priority non-blocking cleanup.
-- **Next Action / Pending:**
-  - Stage selectively (`git add landingpage/index.html landingpage/panduan.html docs/... .agents/instructions/memory.instructions.md`, keeping pre-existing `README.md` separate per `F-001`) and commit/push upon explicit user approval, then publish `landingpage/` updates to GitHub Pages.
-
-<!-- checkpoint-tail: Landing page Web PWA update (index.html & panduan.html) is implemented, Iteration 2 /to-review GO, owner browser-verified, and ready for selective git commit & publish. -->
 
 ---
 
@@ -145,5 +82,30 @@
   - Zero blockers or pending release actions.
 
 <!-- checkpoint-tail: Landing page Web PWA update (commit a8f574d) is pushed and published to GitHub Pages; working tree is clean and ready for the next task. -->
+
+---
+
+
+## 📝 Session Checkpoint: 2026-12-11 (OBS-001 Quick-Fix)
+
+- **Active Memory Path:** `.agents/instructions/memory.instructions.md`
+- **Current SDLC Phase:** Post-Release / Quick-Fix Complete (Ready for git commit & GitHub Pages re-publish)
+- **Active Artifacts:**
+  - `docs/reviews/landingpage-web-pwa-update-review.md` — Status: ✅ `OBS-001` Remediated
+- **Achieved Milestones:**
+  - Resolved `OBS-001` via `/to-quick-fix`: updated `width="1920" height="1080"` to `width="2560" height="1600"` on the 3 bare `.guide-figure` screenshots (`slideshow.png`, `imam-schedule-weekday.png`, `imam-schedule-jumat.png`) in `landingpage/panduan.html` (`+6/-6` lines), matching actual PNG resolution (`2560×1600`).
+  - Verified all `37` `<img>` tags across `landingpage/index.html` and `landingpage/panduan.html` (`0` errors; bare `.guide-figure` images match native aspect ratios).
+- **Dead-Ends (Do NOT Repeat):**
+  - None new in this session (see KB Dead-Ends #1–#11).
+- **Updated Files:**
+  - `landingpage/panduan.html` — Fixed `width`/`height` attributes at lines 3040–3041, 3173–3174, 3190–3191 (`OBS-001`).
+  - `.agents/instructions/memory.instructions.md` — Compacted `2026-12-10` checkpoints and recorded `2026-12-11 (OBS-001 Quick-Fix)`.
+- **Decisions Made:**
+  - Kept `.screenshot-container` images (`aspect-ratio: 16 / 9`) and `wisdom.png` (`1280×720`, `16:9`) untouched per YAGNI (`OBS-001` scope only).
+- **Next Action / Pending:**
+  - Commit & push `landingpage/panduan.html` and `.agents/instructions/memory.instructions.md`, and re-publish `landingpage/` to GitHub Pages if deploying this cleanup.
+  - Ready for the next feature/task (zero blockers).
+
+<!-- checkpoint-tail: OBS-001 fixed in landingpage/panduan.html (2560x1600 on 3 bare screenshots, 37/37 img audit green) and 2026-12-10 checkpoints compacted into Knowledge Base. -->
 
 ---
